@@ -1,0 +1,31 @@
+name: devskim
+on:
+  # Pull requests cover every other branch, so pushes there would only scan the same commit twice.
+  push:
+    branches: [main]
+  pull_request: null
+permissions:
+  # upload-sarif needs actions: read only in a private repository. It stays so that going private cannot break the upload.
+  actions: read
+  contents: read
+  security-events: write
+jobs:
+  devskim:
+    name: devskim
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The SHA pin below does not pin what DevSkim runs: its Dockerfile builds from the floating
+          # dotnet/sdk:8.0 image and installs the latest DevSkim CLI on every run. Keep the token off its disk.
+          persist-credentials: false
+      - name: analysis
+        uses: microsoft/DevSkim-Action@4b5047945a44163b94642a1cecc0d93a3f428cc6 # v1.0.16
+        with:
+          # The action's defaults, plus stubs/: vendored third-party code that ruff and basedpyright skip as well.
+          ignore-globs: "**/.git/**,**/bin/**,**/stubs/**"
+      - name: upload
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: devskim-results.sarif

@@ -1,0 +1,13 @@
+[tools]
+node = { version = '26.14.0' }
+pnpm = { version = '12.25.1' }
+
+[env]
+HOST = 'localhost'
+PORT = 8000
+SIFT_MOCK = 0
+SIFT_LOG_LEVEL = 'debug' # trace, debug, info, warning, error, or fatal. Blank means info.
+
+[tasks]
+start = { run = 'pnpm run start:env' }
+

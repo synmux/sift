@@ -1,0 +1,30 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    cooldown:
+      default-days: 7
+    directory: /
+    schedule:
+      interval: daily
+    open-pull-requests-limit: 100
+    assignees:
+      - synmux
+    groups:
+      all-dependencies:
+        patterns:
+          - "*"
+  # uv only. The pip updater also reads pyproject.toml, but it raises the requirements there without touching uv.lock,
+  # so its pull requests leave the lockfile stale and collide with these.
+  - package-ecosystem: npm
+    cooldown:
+      default-days: 7
+    directory: /
+    schedule:
+      interval: daily
+    open-pull-requests-limit: 100
+    assignees:
+      - synmux
+    groups:
+      all-dependencies:
+        patterns:
+          - "*"

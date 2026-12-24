@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sift — A little less inbox</title>
+    <script id="theme-init">
+      try {
+        document.documentElement.dataset.theme =
+          localStorage.getItem("sift-theme") === "light" ? "light" : "dark";
+      } catch {
+        document.documentElement.dataset.theme = "dark";
+      }
+    </script>
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <span class="mark">≋</span>
+        Sift
+        <span class="tag">Inbox workbench</span>
+      </div>
+      <div class="stats" aria-label="Inbox totals">
+        <div>
+          <strong id="total">—</strong>
+          <span>unread</span>
+        </div>
+        <div>
+          <strong id="senders">—</strong>
+          <span>senders</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <span id="updated">Connecting…</span>
+        <span id="mode"></span>
+        <button
+          id="themeToggle"
+          aria-label="Toggle dark/light theme"
+          aria-pressed="true"
+        >
+          Theme <kbd>t</kbd>
+        </button>
+        <button id="refresh">
+          ↻ Refresh
+          <kbd>r</kbd>
+        </button>
+        <button id="help" aria-label="Keyboard shortcuts">?</button>
+      </div>
+    </header>
+    <main>
+      <section class="workbench">
+        <aside>
+          <div class="pane-heading">
+            <strong>
+              Inbox
+              <span id="groupCount"></span>
+            </strong>
+            <span>Most messages first</span>
+          </div>
+          <div class="search">
+            <span>⌕</span>
+            <input
+              id="filter"
+              placeholder="Filter senders or messages…"
+              aria-label="Filter senders or messages"
+            />
+            <kbd>/</kbd>
+          </div>
+          <div id="groups" role="list" aria-label="Sender groups"></div>
+          <div class="list-footer">
+            <span>↑ ↓ to navigate · x to select</span>
+          </div>
+        </aside>
+        <section class="detail">
+          <div id="detailHeading"></div>
+          <nav id="actions" aria-label="Message actions">
+            <button data-action="done" class="primary">
+              ✓ Done
+              <kbd>e</kbd>
+            </button>
+            <button data-action="read">
+              Mark read
+              <kbd>m</kbd>
+            </button>
+            <button data-action="star">
+              ☆ Star
+              <kbd>s</kbd>
+            </button>
+            <button data-action="label">
+              Label
+              <kbd>l</kbd>
+            </button>
+            <button data-action="unsubscribe">
+              Unsubscribe
+              <kbd>u</kbd>
+            </button>
+          </nav>
+          <div id="messages"></div>
+          <div class="detail-bottom">
+            <span id="scope">Actions apply to this sender’s messages</span>
+            <button id="gmail">
+              Open in Gmail ↗
+              <kbd>g</kbd>
+            </button>
+          </div>
+        </section>
+      </section>
+      <footer>
+        <div>
+          <button id="helpFooter">
+            Keyboard shortcuts
+            <kbd>?</kbd>
+          </button>
+          <a
+            href="https://app.devin.ai/sessions/aee7a9e64da94b7196466d2249d639ed"
+            target="_blank"
+            rel="noopener"
+          >
+            Request changes ↗
+          </a>
+        </div>
+      </footer>
+    </main>
+    <div id="toast" role="status" hidden></div>
+    <dialog id="dialog">
+      <div id="dialogContent"></div>
+      <button id="closeDialog">
+        Close
+        <kbd>Esc</kbd>
+      </button>
+    </dialog>
+  </body>
+</html>
