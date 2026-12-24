@@ -1,0 +1,78 @@
+appId: as.syn.sift
+productName: Sift
+copyright: Copyright © 2026 syn
+
+directories:
+  output: dist
+  buildResources: build
+
+files:
+  - src/**
+  - ui/**
+  - "!src/dev-server.js"
+  # The SDK's TypeScript source, which nothing runs.
+  - "!node_modules/@anthropic-ai/sdk/src/**"
+  # Present only in builds that ship a Google sign-in of their own. Without it,
+  # electron-builder warns and carries on, and users bring their own.
+  - from: build
+    to: .
+    filter: oauth-client.json
+
+# No dependency has native code.
+npmRebuild: false
+
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false
+
+# Each system builds both architectures in one run. Update manifests are named
+# by system, so separate macOS runs would overwrite each other's.
+mac:
+  category: public.app-category.productivity
+  icon: build/icon.png
+  artifactName: ${productName}-${version}-mac-${arch}.${ext}
+  hardenedRuntime: true
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  notarize: true
+  target:
+    - target: dmg
+      arch: [x64, arm64]
+    # Updates are installed from the zip.
+    - target: zip
+      arch: [x64, arm64]
+
+win:
+  icon: build/icon.png
+  target:
+    - target: nsis
+      arch: [x64, arm64]
+
+nsis:
+  artifactName: ${productName}-${version}-windows-setup.${ext}
+
+linux:
+  icon: build/icon.png
+  category: Network;Email
+  synopsis: Keyboard-driven Gmail triage
+  maintainer: syn <https://github.com/synmux/sift/issues>
+  artifactName: ${productName}-${version}-linux-${arch}.${ext}
+  target:
+    - target: AppImage
+      arch: [x64, arm64]
+    - target: deb
+      arch: [x64, arm64]
+
+toolsets:
+  # Runs without FUSE 2, which current distributions no longer install.
+  appimage: 1.0.3
+
+publish:
+  provider: github
+  owner: synmux
+  repo: sift
+  releaseType: draft

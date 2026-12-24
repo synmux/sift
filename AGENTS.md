@@ -1,0 +1,90 @@
+# Sift
+
+Sift is an Electron app for triaging Gmail from the keyboard. It uses plain JavaScript modules typed with JSDoc. It has no bundler or UI framework.
+
+`CLAUDE.md` is a symlink to this file. `README.md` is for people who use Sift.
+
+## Commands
+
+Run all of these before you commit:
+
+```sh
+pnpm format && pnpm check && pnpm test && pnpm e2e
+```
+
+After you change packaging, also run `pnpm run pack && pnpm smoke`. `pnpm run pack` skips signing on purpose. Do not run `electron-builder` for macOS without `-c.mac.identity=null`, because it can pick any certificate in the keychain. It also treats `identity=-` as a search term, so that setting does not mean ad hoc signing.
+
+## Structure
+
+```mermaid
+flowchart LR
+  page["ui/ (page)"] -- "fetch /api/…" --> api["src/core/api.js"]
+  main["src/electron/main.js"] -- "app://sift/" --> api
+  dev["src/dev-server.js"] -- "HTTP, sample inbox only" --> api
+  api --> session["src/auth/session.js"]
+  session --> gmail["mailbox-gmail.js"]
+  session --> mock["mailbox-mock.js"]
+  gmail --> client["gmail-client.js + quota.js"]
+  client --> google["Gmail API"]
+  api --> sorter["src/sorting/sorter.js"]
+  sorter --> chat["Ollama language model (local)"]
+  sorter --> claude["Claude API"]
+  sorter --> decision["decision.js"]
+  decision --> ollama["Ollama decision model (local)"]
+  decision --> jev["Jev (TypeSafe API)"]
+  main --> stores["src/core/stores.js"]
+  stores --> files["preferences.json + secrets.json"]
+```
+
+| Path            | Contents                                                                       |
+| --------------- | ------------------------------------------------------------------------------ |
+| `src/core/`     | Mail, Gmail, actions, API routes, stores, and logging. Never imports Electron. |
+| `src/auth/`     | Google sign-in, saved credentials, and the session. Never imports Electron.    |
+| `src/sorting/`  | Categories, the four engines, and their settings. Never imports Electron.      |
+| `src/electron/` | The window, menu, secret storage, updates, and startup.                        |
+| `ui/`           | The page. Add a new file to the list in `src/core/assets.js` or it won't load. |
+| `test/`         | Unit tests, with fakes for Gmail and Google.                                   |
+| `e2e/`          | Playwright tests that drive the real app with a fake Google inside it.         |
+
+Modules export factories that take their dependencies, such as `createSession({ store, fetcher, openBrowser })`. Keep module-level state out of `src/`.
+
+## Rules
+
+- **The page is untrusted.** It has no Node access, preload script, or IPC. It reaches Sift only through `fetch` to `app://sift/api/…`. Don't open a network port for it.
+- **Links come from mail.** Send every link through `openInBrowser`, which allows only `http` and `https`. Sift itself sends a request to one only for a one-click unsubscribe, and only through `createPublicFetch`, which connects to nothing but public addresses. The ordinary `fetcher` can reach this computer and its network.
+- **Logs are private.** Never log tokens, API keys, client secrets, query strings, addresses, subjects, message previews or text, label names, categories, sorting preferences or their length, request bodies, or unsubscribe paths. Use the helpers in `logging.js`. Tests enforce this.
+- **Credentials are never written unencrypted.** Sign-in and API keys go in `secrets.json` only as `safeStorage` ciphertext. Without secret storage, they stay in memory.
+- **Settings live in electron-store, never in the page.** The page changes them through the API, where the main process checks them.
+- **Only `src/electron/` imports `electron-store`.** Everything else takes a store from `createStores`.
+- **Real Gmail is for the desktop app.** The development server has no authentication, so it serves only the sample inbox. It refuses API requests that come from other websites because it can hold a paid API key.
+- **The inbox changes while people act.** Capture message IDs when a dialog opens. After a failure, put the cursor back where it was with `keepPlace`. Read labels through `mailbox.current` before you change them, because undo depends on them.
+- **Models only label mail.** Nothing in `src/sorting/` may change mail or reach an action, because emails can try to instruct the model. Send a model only what `describeEmail` returns (or `describeMail`, which numbers several emails for a language model), plus the user's sorting preferences. The preferences are trusted text from the user, so they go only in instructions, never alongside the mail, and never in a decision request's `state`.
+- **Mail leaves this computer only with consent.** Claude and Jev each need `consent` every time their settings are saved, and each agreement covers that engine and one Gmail account. Ollama models that run in the cloud are refused.
+- **Claude uses an API key.** Anthropic's terms don't let an app route requests through a user's subscription, so don't add Claude sign-in or call their `claude` command.
+- **Only the user can retry failed messages.** The sorter counts messages that got no category. It doesn't ask about them again by itself because another request can cost money. The user's request covers one run, so messages that it doesn't reach stay failed.
+- **Drawing must not move the focus.** The page redraws every second while mail loads. Use `redraw` in `ui/dom.js` for anything that redraws, and give each item a `data-key`.
+- **Actions reach only what is on show.** Use `reachable()` in `ui/app.js`, not `groups`, to choose messages.
+- **Every Gmail call has a cost.** Add new calls to the table in `quota.js`, which throws for calls it doesn't know. Each retry is paid for as well. Mark bulk reads as `background` so that they never delay a keypress.
+- **Users see failures.** Give each new sign-in failure a code and a message in `sign-in-error.js`, and each new sorting failure one in `sorting/problem.js`.
+
+## Things that surprise people
+
+- Never use top-level `await app.whenReady()`. Electron becomes ready only after the entry module finishes, so it never resolves.
+- Electron 46 removed the synchronous `safeStorage` methods, so only the asynchronous ones exist. Sift pins a 46 beta until `46.0.0` ships.
+- `GET /api/categories` starts the Gmail load if nothing has loaded, so the page must not call it before the user presses **Load my inbox**.
+- Decision models answer only on `/v1/systemone`. Ollama's `/api/chat` returns 400 for them.
+- Importing `electron` in plain Node tries to download Electron, and so does `electron-store`. Unit tests pass `conf` to `createStores`.
+- electron-store registers an `ipcMain` listener when constructed. With no preload and a sandboxed window, the page can't reach it. Never call `Store.initRenderer()`, and don't add a preload to "fix" the "no IPC" rule.
+- Gmail reports rate limits as 403 as well as 429, and omits `labelIds` from a message that has no labels.
+- On Windows, Playwright puts each argument in quotes without escaping backslashes. An app path that ends in one takes in the rest of the command line, and the launch times out.
+- GitHub accepts code scanning results only from public repositories, or from organisations that pay for Code Security. While this one is private, the DevSkim workflow keeps its results as an artifact.
+- Playwright can't attach to a packaged app. Electron's fuses, which are switches set at build time, turn off the debugging it needs. That is why `scripts/smoke-packaged.js` reads the log.
+- `checkForUpdatesAndNotify` in electron-updater leaves a failed download as an unhandled rejection, which stops the app. Use `createUpdateCheck`.
+- Each system must build both architectures in one run. macOS and Windows update manifests don't include the architecture in their names.
+- Read the v26 documentation for electron-builder. The unversioned pages describe v27.
+
+## Further reading
+
+- Design: `docs/superpowers/specs/2026-12-22-desktop-app-design.md`
+- Stores and sorting engines: `docs/superpowers/specs/2026-12-24-storage-and-sorting-engines-design.md`
+- Releases and signing: `docs/releasing.md`

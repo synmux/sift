@@ -13,8 +13,6 @@ updates:
       all-dependencies:
         patterns:
           - "*"
-  # uv only. The pip updater also reads pyproject.toml, but it raises the requirements there without touching uv.lock,
-  # so its pull requests leave the lockfile stale and collide with these.
   - package-ecosystem: npm
     cooldown:
       default-days: 7
@@ -25,6 +23,9 @@ updates:
     assignees:
       - synmux
     groups:
+      # An update joins the first group that it matches, so this one comes first. It leaves major updates to the other.
+      minor-and-patch:
+        update-types: [minor, patch]
       all-dependencies:
         patterns:
           - "*"

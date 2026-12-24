@@ -1,0 +1,274 @@
+import { decode as decodeEntities } from "he";
+import { isExternalLink } from "./external-links.js";
+
+/**
+ * @typedef {object} RawMessage A Gmail API message resource.
+ * @property {string} id
+ * @property {string} threadId
+ * @property {string} [snippet]
+ * @property {string} [internalDate]
+ * @property {string[]} [labelIds]
+ * @property {any} [payload]
+ */
+
+/**
+ * @typedef {object} UnsubscribeOptions
+ * @property {boolean} hasOneClick
+ * @property {string | null} mailto
+ * @property {string | null} http
+ */
+
+/**
+ * @typedef {object} Message
+ * @property {string} id
+ * @property {string} threadId
+ * @property {string} subject
+ * @property {string} snippet
+ * @property {string} date
+ * @property {string[]} labelIds
+ * @property {string} email
+ * @property {string} displayName
+ * @property {UnsubscribeOptions} unsubscribe
+ */
+
+/**
+ * Whether a message is still waiting in the inbox.
+ *
+ * @param {{ labelIds?: string[] }} message
+ */
+export const isUnread = ({ labelIds = [] }) =>
+  labelIds.includes("INBOX") && labelIds.includes("UNREAD");
+
+const header = (message, name) =>
+  message.payload?.headers?.find(
+    (candidate) => candidate.name.toLowerCase() === name.toLowerCase(),
+  )?.value || "";
+
+/**
+ * The email that a `mailto:` link asks for.
+ *
+ * @param {string} address
+ * @returns {{ recipient: string, subject: string, body: string } | null} Null
+ *   if it isn't such a link, or mail can't be sent to it.
+ */
+export function readMailto(address) {
+  if (!address.startsWith("mailto:") || !URL.canParse(address)) return null;
+  const { pathname, searchParams } = new URL(address);
+  let recipient;
+  try {
+    recipient = decodeURIComponent(pathname);
+  } catch {
+    return null;
+  }
+  const subject = searchParams.get("subject") || "Unsubscribe";
+  // A line break would let the link add headers of its own.
+  if (!/[^\s@]@[^\s@]/.test(recipient) || /[\r\n]/.test(recipient + subject))
+    return null;
+  return { recipient, subject, body: searchParams.get("body") || "" };
+}
+
+/**
+ * Addresses offered by a message's `List-Unsubscribe` header, in order. Those
+ * that mail can't go to, and links that no browser should be given, are left
+ * out.
+ *
+ * @param {Pick<RawMessage, "payload">} message
+ * @returns {string[]}
+ */
+const unsubscribeUrls = (message) =>
+  (header(message, "List-Unsubscribe").match(/<([^>]+)>/g) || [])
+    .map((entry) =>
+      entry
+        .slice(1, -1)
+        .trim()
+        // Capitals mean nothing in a scheme, but can matter in what follows.
+        .replace(/^[a-z]+:/i, (scheme) => scheme.toLowerCase()),
+    )
+    .filter(
+      (address) => readMailto(address) !== null || isExternalLink(address),
+    );
+
+/**
+ * Where to send a one-click unsubscribe (RFC 8058), if the sender offers it.
+ *
+ * @param {Pick<RawMessage, "payload">} message
+ * @returns {string | null}
+ */
+export const oneClickUrl = (message) =>
+  (/^List-Unsubscribe=One-Click$/i.test(
+    header(message, "List-Unsubscribe-Post").trim(),
+  ) &&
+    unsubscribeUrls(message).find((address) =>
+      address.startsWith("https://"),
+    )) ||
+  null;
+
+/**
+ * The address in the angle brackets that open at `start`. Its first part can
+ * be quoted, and then hold a bracket of its own.
+ *
+ * @param {string} from
+ * @param {number} start
+ */
+function addressIn(from, start) {
+  let quoted = false;
+  let end = start + 1;
+  for (; end < from.length; end++) {
+    if (from[end] === "\\" && quoted) end++;
+    else if (from[end] === '"') quoted = !quoted;
+    else if (from[end] === ">" && !quoted) break;
+  }
+  const inside = from.slice(start + 1, end);
+  // With a quote that never closes, the first bracket has to do.
+  return (quoted ? inside.split(">", 1)[0] : inside).trim();
+}
+
+/**
+ * Read a `From` header. A quoted name or a comment can hold anything, even
+ * another address, so only angle brackets outside both hold the sender's own.
+ * This never goes back over what it has read, as the header can be long and
+ * hostile.
+ *
+ * @param {string} from
+ * @returns {{ address: string, name: string }} The name is empty without one.
+ */
+function readSender(from) {
+  let name = "";
+  let withoutComments = "";
+  let quoted = false;
+  let commentDepth = 0;
+  let hasAt = false;
+  for (let position = 0; position < from.length; position++) {
+    const character = from[position];
+    const inComment = commentDepth > 0;
+    if (character === "\\" && (quoted || inComment)) {
+      const escaped = from[++position] ?? "";
+      name += escaped;
+      if (!inComment) withoutComments += character + escaped;
+      continue;
+    }
+    if (character === '"' && !inComment) quoted = !quoted;
+    else {
+      if (character === "<" && !quoted && !inComment) {
+        const address = addressIn(from, position);
+        if (address) return { address, name: name.trim() };
+      }
+      name += character;
+    }
+    if (character === "@" && !quoted && !inComment) hasAt = true;
+    if (character === "(" && !quoted) commentDepth++;
+    if (!inComment && commentDepth === 0) withoutComments += character;
+    if (character === ")" && inComment) commentDepth--;
+  }
+  const bare = withoutComments.trim();
+  const isComplete = !quoted && commentDepth === 0;
+  const lastBracket = from.lastIndexOf("<");
+  if (
+    lastBracket < 0 ||
+    (isComplete && hasAt) ||
+    /^[^\s@<>"]+@[^\s@<>"]+$/.test(bare)
+  )
+    return { address: bare || from.trim(), name: "" };
+  // Not valid, such as a quote that never closes. The address comes last.
+  return {
+    address: addressIn(from, lastBracket) || from.trim(),
+    name: from.slice(0, lastBracket).replaceAll('"', "").trim(),
+  };
+}
+
+/**
+ * Reduce a Gmail message to what the page shows.
+ *
+ * @param {Pick<RawMessage, "id" | "threadId"> & Partial<RawMessage>} message
+ * @returns {Message}
+ */
+export function normalize(message) {
+  const sender = readSender(header(message, "From"));
+  const email = sender.address.toLowerCase();
+  const addresses = unsubscribeUrls(message);
+  return {
+    id: message.id,
+    threadId: message.threadId,
+    subject: header(message, "Subject") || "(No subject)",
+    snippet: decodeEntities(message.snippet || ""),
+    date: new Date(
+      Number(message.internalDate) || Date.parse(header(message, "Date")) || 0,
+    ).toISOString(),
+    labelIds: message.labelIds || [],
+    email,
+    displayName: sender.name || email,
+    unsubscribe: {
+      hasOneClick: oneClickUrl(message) !== null,
+      mailto:
+        addresses.find((address) => address.startsWith("mailto:")) || null,
+      http: addresses.find((address) => /^https?:\/\//.test(address)) || null,
+    },
+  };
+}
+
+// Both treat an unclosed tag as running to the end, as a browser does. Without
+// that, a hostile message could make every tag search the rest of the text.
+const hiddenContent = /<(script|style)\b[^>]*(?:>[\s\S]*?(?:<\/\1\s*>|$)|$)/gi;
+const tag = /<(?=[a-z/!?])[^>]*(?:>|$)/gi;
+
+/**
+ * Readable text of a message: its plain-text part, or its HTML part with the
+ * markup stripped and its entities decoded. Escape it before showing it.
+ *
+ * @param {any} payload
+ * @returns {string}
+ */
+export function bodyText(payload) {
+  const find = (part, mimeType) => {
+    if (part.mimeType === mimeType && part.body?.data)
+      return Buffer.from(part.body.data, "base64url").toString();
+    for (const child of part.parts || []) {
+      const text = find(child, mimeType);
+      if (text) return text;
+    }
+    return "";
+  };
+  return (
+    find(payload, "text/plain") ||
+    // Decoding comes last, or text about HTML would be taken for markup.
+    decodeEntities(
+      find(payload, "text/html").replace(hiddenContent, "").replace(tag, " "),
+    ).replaceAll("\u00a0", " ")
+  );
+}
+
+/**
+ * Group messages by sender: most messages first, then newest.
+ *
+ * @param {RawMessage[]} messages
+ */
+export function groupMessages(messages) {
+  const groups = new Map();
+  for (const raw of messages) {
+    const message = normalize(raw);
+    if (!groups.has(message.email))
+      groups.set(message.email, {
+        email: message.email,
+        displayName: message.displayName,
+        messages: [],
+      });
+    groups.get(message.email).messages.push(message);
+  }
+  return [...groups.values()]
+    .map((group) => {
+      group.messages.sort((first, second) =>
+        second.date.localeCompare(first.date),
+      );
+      return {
+        ...group,
+        count: group.messages.length,
+        newestDate: group.messages[0].date,
+        unsubscribe: group.messages[0].unsubscribe,
+      };
+    })
+    .sort(
+      (first, second) =>
+        second.count - first.count ||
+        second.newestDate.localeCompare(first.newestDate),
+    );
+}

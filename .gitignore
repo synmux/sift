@@ -5,5 +5,9 @@ node_modules/
 *.log
 coverage/
 .DS_Store
-dist/
 
+# A Google client shipped with a build. Injected by CI, never committed.
+oauth-client.json
+client_secret*.json
+
+dist/
