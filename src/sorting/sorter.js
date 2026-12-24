@@ -213,6 +213,8 @@ export function createSorter({ settingsStore, keyStore, providers }) {
    *   Null for a message that failed.
    * @property {Set<string>} refused Ids of messages that got no answer even
    *   when asked about alone.
+   * @property {Set<string>} retrying Ids of failed messages that the user asked
+   *   to try again. That covers one run: any it doesn't reach are still failed.
    * @property {boolean} running
    * @property {SortingState["problem"]} problem
    */
@@ -220,6 +222,15 @@ export function createSorter({ settingsStore, keyStore, providers }) {
   let progressByMailbox = new WeakMap();
   /** Changes of settings run one at a time, so that the last one wins. */
   let queue = Promise.resolve();
+
+  /**
+   * Whether a message is still to be asked about, for the first time or again.
+   *
+   * @param {Progress} progress
+   * @param {string} id
+   */
+  const isWaiting = ({ results, retrying }, id) =>
+    !results.has(id) || retrying.has(id);
 
   /**
    * Ask about a batch, then again about each message left without an answer,
@@ -232,10 +243,14 @@ export function createSorter({ settingsStore, keyStore, providers }) {
    * @param {Progress} progress
    * @returns {Promise<boolean>} Whether any message got a category.
    */
-  async function sortBatch(batch, { results, refused }, signal) {
+  async function sortBatch(batch, { results, refused, retrying }, signal) {
     const provider = providers[settings.provider];
-    const record = (message, category) => {
+    const finish = (message, category) => {
       results.set(message.id, category);
+      retrying.delete(message.id);
+    };
+    const record = (message, category) => {
+      finish(message, category);
       if (!category) refused.add(message.id);
     };
     const options = {
@@ -270,7 +285,7 @@ export function createSorter({ settingsStore, keyStore, providers }) {
     let uselessAnswers = 0;
     for (const message of unanswered) {
       if (uselessAnswers === maxUselessAnswers) {
-        results.set(message.id, null);
+        finish(message, null);
         continue;
       }
       const [category] = await ask([message]);
@@ -289,8 +304,8 @@ export function createSorter({ settingsStore, keyStore, providers }) {
       for (;;) {
         // Newest first. When trying again, though, those that were refused go
         // last and never share a batch with the others, or they would spoil it.
-        const waiting = progress.messages.filter(
-          ({ id }) => !progress.results.has(id),
+        const waiting = progress.messages.filter(({ id }) =>
+          isWaiting(progress, id),
         );
         const unspoilt = waiting.filter(({ id }) => !progress.refused.has(id));
         const batch = (unspoilt.length ? unspoilt : waiting).slice(
@@ -323,6 +338,7 @@ export function createSorter({ settingsStore, keyStore, providers }) {
       progress.problem = { code: known.code ?? "", message: known.message };
     } finally {
       progress.running = false;
+      progress.retrying.clear();
     }
   }
 
@@ -503,7 +519,8 @@ export function createSorter({ settingsStore, keyStore, providers }) {
      * @param {string | null} options.account Whose mailbox it is.
      * @param {boolean} [options.retry] Whether to try again after a problem.
      * @param {boolean} [options.retryFailed] Whether to try the failed messages
-     *   again as well. That can cost money, so only the user may ask for it.
+     *   again as well. That can cost money, so only the user may ask for it, and
+     *   must ask again for any that were not reached.
      * @returns {SortingState}
      */
     sort(mailbox, messages, { account, retry = false, retryFailed = false }) {
@@ -522,17 +539,15 @@ export function createSorter({ settingsStore, keyStore, providers }) {
           messages: [],
           results: new Map(),
           refused: new Set(),
+          retrying: new Set(),
           running: false,
           problem: null,
         };
         progressByMailbox.set(mailbox, progress);
       }
-      const { results } = progress;
+      const { results, retrying } = progress;
       progress.messages = messages;
       if (retry || retryFailed) progress.problem = null;
-      if (retryFailed)
-        for (const { id } of messages)
-          if (results.get(id) === null) results.delete(id);
       const remote = remoteOf(settings.provider);
       if (remote) {
         const code = !keys[remote.keyField]
@@ -543,15 +558,22 @@ export function createSorter({ settingsStore, keyStore, providers }) {
         if (code)
           progress.problem = { code, message: sortingError(code).message };
       }
+      // Not while something stands in the way, or a refresh after the user had
+      // dealt with that would ask about these as well.
+      if (retryFailed && !progress.problem)
+        for (const { id } of messages)
+          if (results.get(id) === null) retrying.add(id);
       if (
         !progress.running &&
         !progress.problem &&
-        messages.some(({ id }) => !results.has(id))
+        messages.some(({ id }) => isWaiting(progress, id))
       ) {
         progress.running = true;
         run(progress, AbortSignal.any([current.signal, mailbox.signal]));
       }
-      const sorted = messages.filter(({ id }) => results.has(id)).length;
+      const sorted = messages.filter(
+        ({ id }) => !isWaiting(progress, id),
+      ).length;
       // Too few messages to fill enough batches, but still not one answer. A
       // single message proves nothing, as the fault may be its own.
       if (
@@ -574,7 +596,9 @@ export function createSorter({ settingsStore, keyStore, providers }) {
         ),
         sorted,
         total: messages.length,
-        failed: messages.filter(({ id }) => results.get(id) === null).length,
+        failed: messages.filter(
+          ({ id }) => results.get(id) === null && !retrying.has(id),
+        ).length,
         problem: progress.problem,
       };
     },

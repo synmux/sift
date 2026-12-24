@@ -147,8 +147,8 @@ async function install(context, cipher = createTestCipher()) {
       return sorter;
     },
     /** Sort until there is nothing left to do. */
-    async settle(sorter, some = messages) {
-      let state = sorter.sort(mailbox, some, { account, retry: true });
+    async settle(sorter, some = messages, options = { account, retry: true }) {
+      let state = sorter.sort(mailbox, some, options);
       while (state.enabled && !state.problem && state.sorted < state.total) {
         await delay(5);
         state = sorter.sort(mailbox, some, { account });
@@ -1124,6 +1124,77 @@ suite("sorting", () => {
     assert.equal(categories[messages[24].id], "bulk");
     assert.equal(failed, messages.length - 5);
     assert.equal(problem, null);
+  });
+
+  /**
+   * Sort with Jev, which gives every tenth message a category and fails the
+   * other 36. Then ask for those again, and refresh once that has stopped.
+   *
+   * @param {import("node:test").TestContext} context
+   * @param {(models: ReturnType<typeof createFakeModels>) => void} change What
+   *   goes wrong before the retry.
+   * @param {string} [as] Whose mail is open for the retry.
+   */
+  async function retryThenRefresh(context, change, as = account) {
+    const { models, messages, start, settle } = await install(context);
+    const answered = new Set(
+      messages
+        .filter((_, position) => position % 10 === 0)
+        .map((message) => normalize(message).subject),
+    );
+    models.decide = ({ subject }) => (answered.has(subject) ? "bulk" : "none");
+    const sorter = await start({ use: useJev });
+    assert.equal((await settle(sorter)).failed, 36);
+    const before = models.prompts.length;
+    change(models);
+    const stopped = await settle(sorter, messages, {
+      account: as,
+      retryFailed: true,
+    });
+    const retried = models.prompts.length;
+    models.jevStatus = 200;
+    const refreshed = await settle(sorter);
+    return {
+      stopped,
+      refreshed,
+      askedByRetry: retried - before,
+      askedByRefresh: models.prompts.length - retried,
+    };
+  }
+
+  test("a retry that gives up leaves the messages it didn't reach failed", async (context) => {
+    const { stopped, refreshed, askedByRetry, askedByRefresh } =
+      await retryThenRefresh(context, (models) => {
+        models.decide = () => "none";
+      });
+    assert.equal(stopped.problem?.code, "answers_unusable");
+    assert.equal(stopped.failed, 36);
+    assert.equal(askedByRetry, 20, "two batches of ten");
+    assert.equal(askedByRefresh, 0, "a refresh asks nothing");
+    assert.equal(refreshed.failed, 36);
+    assert.equal(refreshed.problem, null);
+  });
+
+  test("a retry that is refused leaves every message failed", async (context) => {
+    const { stopped, refreshed, askedByRetry, askedByRefresh } =
+      await retryThenRefresh(context, (models) => {
+        models.jevStatus = 401;
+      });
+    assert.equal(stopped.problem?.code, "jev_key_refused");
+    assert.equal(stopped.failed, 36);
+    assert.ok(askedByRetry > 0, "the retry was sent");
+    assert.equal(askedByRefresh, 0, "a refresh asks nothing");
+    assert.equal(refreshed.failed, 36);
+  });
+
+  test("a retry stopped for want of consent is not carried out by a refresh", async (context) => {
+    const { stopped, refreshed, askedByRetry, askedByRefresh } =
+      await retryThenRefresh(context, () => {}, "other@example.com");
+    assert.equal(stopped.problem?.code, "jev_consent_needed");
+    assert.equal(stopped.failed, 36);
+    assert.equal(askedByRetry, 0);
+    assert.equal(askedByRefresh, 0, "a refresh asks nothing");
+    assert.equal(refreshed.failed, 36);
   });
 
   test("one message that fails alone is counted, not hidden", async (context) => {
