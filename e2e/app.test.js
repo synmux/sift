@@ -1,0 +1,162 @@
+import { suite, test } from "node:test";
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { launch, loadInbox, openSample } from "./launch.js";
+
+/** Start Sift with the sample inbox open. */
+async function launchSample(context) {
+  const sift = await launch(context);
+  await openSample(sift.page);
+  await loadInbox(sift.page);
+  return sift;
+}
+
+// Each test starts its own app with its own profile, so they can overlap.
+suite("the app", { concurrency: 3 }, () => {
+  test("the app is isolated from the system and the network", async (context) => {
+    const { app, page, profile } = await launchSample(context);
+    assert.equal(page.url(), "app://sift/");
+    assert.equal(
+      await app.evaluate(({ app }) => app.getPath("userData")),
+      profile,
+    );
+    assert.match(
+      await readFile(join(profile, "logs", "sift.log"), "utf8"),
+      /Sift window ready/,
+    );
+    assert.deepEqual(
+      await page.evaluate(() => [typeof require, typeof process]),
+      ["undefined", "undefined"],
+    );
+    assert.equal(
+      await page.evaluate(() =>
+        fetch("https://example.com/").then(
+          () => "allowed",
+          () => "blocked",
+        ),
+      ),
+      "blocked",
+    );
+    assert.equal(
+      await page.evaluate(() =>
+        fetch("app://elsewhere/").then(
+          ({ status }) => status,
+          () => "blocked",
+        ),
+      ),
+      "blocked",
+    );
+    assert.equal(
+      await page.evaluate(() => Notification.requestPermission()),
+      "denied",
+    );
+    await page.evaluate(() => {
+      location.href = "https://example.com/";
+    });
+    await page.waitForTimeout(200);
+    assert.equal(page.url(), "app://sift/");
+  });
+
+  test("the keyboard clears, undoes, labels and stars", async (context) => {
+    const { page, faults } = await launchSample(context);
+    const total = page.locator("#total");
+    assert.equal(await total.textContent(), "40");
+    await page.keyboard.press("j");
+    await page.keyboard.press("e");
+    await page.getByText("7 messages cleared.").waitFor();
+    assert.equal(await total.textContent(), "33");
+    await page.keyboard.press("z");
+    await page.getByText("Action undone.").waitFor();
+    await page.waitForFunction(
+      () => document.querySelector("#total").textContent === "40",
+    );
+    await page.keyboard.press("l");
+    await page
+      .getByRole("textbox", { name: "Find or create a label" })
+      .fill("Later on");
+    await page.keyboard.press("Enter");
+    await page
+      .locator(".message-labels", { hasText: "Later on" })
+      .first()
+      .waitFor();
+    // Sift ignores actions until the last one is saved.
+    await page.getByText(/labelled/).waitFor();
+    await page.keyboard.press("s");
+    await page.getByText(/★/).first().waitFor();
+    // Enter explores the sender, even straight after clicking a button.
+    await page.getByRole("button", { name: "Star" }).click();
+    await page.getByText(/starred/).waitFor();
+    await page.keyboard.press("Enter");
+    await page.locator(".message.focused").waitFor();
+    assert.deepEqual(faults, []);
+  });
+
+  test("Enter presses the sender that has the focus, then opens their mail", async (context) => {
+    const { page } = await launchSample(context);
+    const senders = () =>
+      page.evaluate(() => [
+        document.activeElement?.closest(".group")?.dataset.index ?? null,
+        document.querySelector(".group.active")?.dataset.index ?? null,
+      ]);
+    for (let presses = 0; (await senders())[0] !== "2"; presses++) {
+      assert.ok(presses < 40, "Tab reaches the third sender");
+      await page.keyboard.press("Tab");
+    }
+    assert.deepEqual(await senders(), ["2", "0"]);
+    await page.keyboard.press("Enter");
+    assert.deepEqual(await senders(), ["2", "2"]);
+    assert.equal(await page.locator(".message.focused").count(), 0);
+    // The focus goes along, or Enter would press the sender left behind.
+    await page.keyboard.press("j");
+    assert.deepEqual(await senders(), ["3", "3"]);
+    await page.keyboard.press("Enter");
+    await page.locator(".message.focused").waitFor();
+    assert.deepEqual(await senders(), ["3", "3"]);
+  });
+
+  test("a page that stops is loaded again, but not for ever", async (context) => {
+    const { app, page, profile } = await launchSample(context);
+    const closed = once(app.process(), "exit");
+    const stopPage = () =>
+      app.evaluate(({ BrowserWindow }) => {
+        const [{ webContents }] = BrowserWindow.getAllWindows();
+        const loaded = new Promise((resolve) =>
+          webContents.once("did-finish-load", resolve),
+        );
+        webContents.forcefullyCrashRenderer();
+        return loaded;
+      });
+    for (let count = 0; count < 3; count++) await stopPage();
+    assert.equal(page.isClosed(), false);
+    // The app ends before it can answer this one.
+    stopPage().catch(() => {});
+    const [code] = await closed;
+    assert.equal(code, 1);
+    assert.match(
+      await readFile(join(profile, "logs", "sift.log"), "utf8"),
+      /Sift stopped unexpectedly.*The page keeps stopping/,
+    );
+  });
+
+  test("an unsubscribe page opens in the browser, and nothing else can", async (context) => {
+    const { page, openedLinks } = await launchSample(context);
+    await page.locator(".group", { hasText: "Field Notes" }).click();
+    await page.keyboard.press("u");
+    await page.keyboard.press("Enter");
+    await page.getByText("Finish unsubscribing in your browser").waitFor();
+    await page.evaluate(() => {
+      for (const link of [
+        "file:///etc/passwd",
+        "smb://server/share",
+        "mailto:a@b.example",
+      ])
+        window.open(link, "_blank", "noopener");
+    });
+    await page.waitForTimeout(200);
+    assert.deepEqual(await openedLinks(), [
+      "https://news.example/unsubscribe/3",
+    ]);
+  });
+});

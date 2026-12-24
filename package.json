@@ -1,20 +1,46 @@
 {
   "name": "sift",
+  "productName": "Sift",
   "version": "1.0.0",
+  "description": "Keyboard-driven Gmail triage for macOS, Windows and Linux.",
+  "homepage": "https://github.com/synmux/sift",
+  "repository": "github:synmux/sift",
+  "license": "MIT",
+  "author": "syn",
   "private": true,
   "type": "module",
+  "main": "src/electron/main.js",
   "scripts": {
-    "start": "node server.js",
-    "start:env": "node --env-file=.env server.js",
-    "test": "node --test"
+    "start": "electron .",
+    "dev": "node src/dev-server.js",
+    "check": "tsc -p .",
+    "format": "prettier --write .",
+    "test": "node --test \"test/**/*.test.js\"",
+    "e2e": "install-electron && node --test \"e2e/**/*.test.js\"",
+    "pack": "electron-builder --dir --publish never -c.mac.identity=null -c.electronFuses.resetAdHocDarwinSignature=true",
+    "smoke": "node scripts/smoke-packaged.js"
   },
   "engines": {
-    "node": "^26.14.0"
+    "node": "^24.0.0"
   },
   "packageManager": "pnpm@12.26.0",
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@logtape/file": "^2.4.3",
     "@logtape/logtape": "^2.4.3",
     "@logtape/pretty": "^2.4.3",
+    "electron-store": "^12.0.0",
+    "electron-updater": "^6.8.11",
     "he": "^2.0.0"
+  },
+  "devDependencies": {
+    "@types/he": "^1.2.3",
+    "@types/node": "^24.19.5",
+    "conf": "^16.0.0",
+    "electron": "46.0.0-beta.7",
+    "electron-builder": "26.18.0",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
+    "typescript": "^7.1.2"
   }
 }
