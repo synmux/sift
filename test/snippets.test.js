@@ -103,6 +103,10 @@ test("the sender is the address that mail came from, whatever their name says", 
     ['"a<b"@news.example (Ada)', '"a<b"@news.example', '"a<b"@news.example'],
     ['Ada <"a>b"@news.example>', '"a>b"@news.example', "Ada"],
     ['Ada <"a\\">b"@news.example>', '"a\\">b"@news.example', "Ada"],
+    // Comments can go inside the brackets as well.
+    ["Ada <ada@news.example (work)>", "ada@news.example", "Ada"],
+    ["Ada <(a (b) \\) >) ada@news.example>", "ada@news.example", "Ada"],
+    ['Ada <"a(b"@news.example>', '"a(b"@news.example', "Ada"],
     // None of these is valid, but all of them turn up in real mail.
     ['"Ada <ada@news.example>"', "ada@news.example", "Ada"],
     ["Sad news :( <ada@news.example>", "ada@news.example", "Sad news :("],
@@ -124,6 +128,10 @@ test("the sender is the address that mail came from, whatever their name says", 
     "<>",
     '<">',
     '< "',
+    "<(",
+    "<()",
+    "<()>",
+    "<(>",
   ]) {
     const started = performance.now();
     read(hostile.repeat(100_000));

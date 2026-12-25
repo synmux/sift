@@ -104,23 +104,35 @@ export const oneClickUrl = (message) =>
   null;
 
 /**
- * The address in the angle brackets that open at `start`. Its first part can
- * be quoted, and then hold a bracket of its own.
+ * The address in the angle brackets that open at `start`, without any comments.
+ * Its first part can be quoted, and then hold a bracket of its own.
  *
  * @param {string} from
  * @param {number} start
  */
 function addressIn(from, start) {
+  let address = "";
   let quoted = false;
+  let commentDepth = 0;
   let end = start + 1;
   for (; end < from.length; end++) {
-    if (from[end] === "\\" && quoted) end++;
-    else if (from[end] === '"') quoted = !quoted;
-    else if (from[end] === ">" && !quoted) break;
+    const character = from[end];
+    const inComment = commentDepth > 0;
+    if (character === "\\" && (quoted || inComment)) {
+      const escaped = from[++end] ?? "";
+      if (!inComment) address += character + escaped;
+      continue;
+    }
+    if (character === ">" && !quoted && !inComment) break;
+    if (character === '"' && !inComment) quoted = !quoted;
+    if (character === "(" && !quoted) commentDepth++;
+    else if (character === ")" && inComment) commentDepth--;
+    else if (!inComment) address += character;
   }
-  const inside = from.slice(start + 1, end);
-  // With a quote that never closes, the first bracket has to do.
-  return (quoted ? inside.split(">", 1)[0] : inside).trim();
+  // With a quote or comment that never closes, the first bracket has to do.
+  if (quoted || commentDepth > 0)
+    address = from.slice(start + 1, end).split(">", 1)[0];
+  return address.trim();
 }
 
 /**
