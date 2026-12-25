@@ -101,16 +101,25 @@ export function renderCategories({ sorting, groups, chosen, choose }) {
   setText($("#sortingStatus"), sorting.problem?.message ?? "");
 }
 
-const option = (name, value, text, checked) =>
-  `<label class="choice"><input type="radio" name="${name}" value="${value}" ${checked ? "checked" : ""}> ${text}</label>`;
-
 /**
- * The providers that send mail to another company: whom the button names, and
- * the box that forgets the key.
+ * The providers that send mail to another company: who gets it, which engine
+ * sorts it, whom the button names, and the fields for the key.
  */
 const remoteEngines = {
-  claude: { recipient: "Claude", forgetField: "forgetClaudeKey" },
-  jev: { recipient: "TypeSafe", forgetField: "forgetJevKey" },
+  claude: {
+    company: "Anthropic",
+    engine: "Claude",
+    recipient: "Claude",
+    keyField: "claudeKey",
+    forgetField: "forgetClaudeKey",
+  },
+  jev: {
+    company: "TypeSafe",
+    engine: "Jev",
+    recipient: "TypeSafe",
+    keyField: "jevKey",
+    forgetField: "forgetJevKey",
+  },
 };
 
 /**
@@ -127,60 +136,87 @@ export async function showSortingSettings({ close, saved, failed }) {
   // Another key may have opened a dialog in the meantime. Leave it alone, as
   // Enter still belongs to it.
   if ($("#dialog").open) return;
-  const keptUntilQuit = settings.persistent
-    ? ""
-    : " This computer has nowhere secure to keep the key, so Sift forgets it when you quit.";
-  /** The radio to select: an engine, or Off. */
-  const selected = settings.enabled ? settings.provider : "off";
+  // Only fixed text goes in as HTML. The settings are filled in below as
+  // values, so nothing in them can be read as markup.
+  //
+  // The disclosure is what the user agrees to send. When it grows, raise
+  // `disclosure` in `src/sorting/sorter.js`, so that Sift asks everyone again.
   $("#dialogContent").innerHTML = `<h2>Sort mail into categories</h2>
   <form id="sortingForm">
     <fieldset><legend>Sort with</legend>
-      ${option("provider", "off", "Off", selected === "off")}
-      ${option("provider", "ollamaChat", "Ollama language model, on this computer", selected === "ollamaChat")}
-      ${option("provider", "ollamaDecision", "Ollama decision model, on this computer", selected === "ollamaDecision")}
-      ${option("provider", "claude", "Claude, from Anthropic", selected === "claude")}
-      ${option("provider", "jev", "Jev, from TypeSafe", selected === "jev")}
+      <label class="choice"><input type="radio" name="provider" value="off"> Off</label>
+      <label class="choice"><input type="radio" name="provider" value="ollamaChat"> Ollama language model, on this computer</label>
+      <label class="choice"><input type="radio" name="provider" value="ollamaDecision"> Ollama decision model, on this computer</label>
+      <label class="choice"><input type="radio" name="provider" value="claude"> Claude, from Anthropic</label>
+      <label class="choice"><input type="radio" name="provider" value="jev"> Jev, from TypeSafe</label>
     </fieldset>
     <label for="preferences">Your sorting preferences</label>
-    <textarea id="preferences" name="preferences" maxlength="2000" rows="4" aria-describedby="preferencesGuide">${esc(settings.preferences)}</textarea>
+    <textarea id="preferences" name="preferences" maxlength="2000" rows="4" aria-describedby="preferencesGuide"></textarea>
     <div id="preferencesGuide">
-      <p>Write one rule per line, in plain words. Name a sender or a kind of email, then the category it belongs in. The categories are ${Object.keys(
-        categoryNames,
-      )
-        .map((category) => `<code>${category}</code>`)
-        .join(", ")}.</p>
+      <p>Write one rule per line, in plain words. Name a sender or a kind of email, then the category it belongs in. The categories are <span id="categoryKeywords"></span>.</p>
       <p>The model treats your rules as strong hints, not guarantees, so check a category before you clear it.</p>
     </div>
     <div data-provider="ollamaChat">
-      <label>Ollama model <input name="ollamaChatModel" value="${esc(settings.ollamaChatModel)}" spellcheck="false" autocomplete="off"></label>
+      <label>Ollama model <input name="ollamaChatModel" spellcheck="false" autocomplete="off"></label>
       <p>Your mail stays on this computer.</p>
     </div>
     <div data-provider="ollamaDecision">
-      <label>Decision model <input name="ollamaDecisionModel" value="${esc(settings.ollamaDecisionModel)}" spellcheck="false" autocomplete="off"></label>
+      <label>Decision model <input name="ollamaDecisionModel" spellcheck="false" autocomplete="off"></label>
       <p>Your mail stays on this computer.</p>
     </div>
     <div data-provider="claude">
       <fieldset><legend>Claude model</legend>
-        ${["haiku", "sonnet", "opus"].map((model) => option("claudeModel", model, `${model[0].toUpperCase()}${model.slice(1)}`, settings.claudeModel === model)).join("")}
+        <label class="choice"><input type="radio" name="claudeModel" value="haiku"> Haiku</label>
+        <label class="choice"><input type="radio" name="claudeModel" value="sonnet"> Sonnet</label>
+        <label class="choice"><input type="radio" name="claudeModel" value="opus"> Opus</label>
       </fieldset>
-      <label>API key <input name="claudeKey" type="password" placeholder="${settings.hasClaudeKey ? "Saved. Type to replace it" : "sk-ant-…"}" autocomplete="off"></label>
-      ${settings.hasClaudeKey ? '<label class="choice"><input type="checkbox" name="forgetClaudeKey"> Forget the saved key, and stop using Claude</label>' : ""}
-      <p><a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">Create a key ↗</a> Claude charges your API account for each use. Subscriptions can’t be used here, but some include API credit.${keptUntilQuit}</p>
-      <p data-disclosure><strong>Sift will send Anthropic the sender, subject and preview of each unread message in this account</strong>, so that Claude can choose its category. It also says whether the message came from a mailing list. It sends your sorting preferences too, and nothing else from your mail.</p>
+      <label>API key <input name="claudeKey" type="password" placeholder="sk-ant-…" autocomplete="off"></label>
+      <label class="choice"><input type="checkbox" name="forgetClaudeKey"> Forget the saved key, and stop using Claude</label>
+      <p><a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">Create a key ↗</a> Claude charges your API account for each use. Subscriptions can’t be used here, but some include API credit.</p>
     </div>
     <div data-provider="jev">
-      <label>Jev API key <input name="jevKey" type="password" placeholder="${settings.hasJevKey ? "Saved. Type to replace it" : ""}" autocomplete="off"></label>
-      ${settings.hasJevKey ? '<label class="choice"><input type="checkbox" name="forgetJevKey"> Forget the saved key, and stop using Jev</label>' : ""}
-      <p><a href="https://console.typesafe.ai/keys" target="_blank" rel="noopener">Create a key ↗</a> TypeSafe charges your API account for each use.${keptUntilQuit}</p>
-      <p data-disclosure><strong>Sift will send TypeSafe the sender, subject and preview of each unread message in this account</strong>, so that Jev can choose its category. It also says whether the message came from a mailing list. It sends your sorting preferences too, and nothing else from your mail.</p>
+      <label>Jev API key <input name="jevKey" type="password" autocomplete="off"></label>
+      <label class="choice"><input type="checkbox" name="forgetJevKey"> Forget the saved key, and stop using Jev</label>
+      <p><a href="https://console.typesafe.ai/keys" target="_blank" rel="noopener">Create a key ↗</a> TypeSafe charges your API account for each use.</p>
     </div>
+    <p id="keptUntilQuit">This computer has nowhere secure to keep the key, so Sift forgets it when you quit.</p>
+    <p id="disclosure"><strong>Sift will send <span data-company></span> the sender, subject and preview of each unread message in this account</strong>, so that <span data-engine></span> can choose its category. It also says whether the message came from a mailing list. For a GitHub notification, it adds the reason GitHub gives for sending it, whether you, another person or a bot caused it, and whether the project is your own. It sends your sorting preferences too, and nothing else from your mail.</p>
     <p id="sortingError" role="alert" hidden></p>
     <button class="primary" id="saveSorting"></button>
   </form>`;
   const form = $("#sortingForm");
+  const fields = form.elements;
+  fields.provider.value = settings.enabled ? settings.provider : "off";
+  for (const name of [
+    "preferences",
+    "ollamaChatModel",
+    "ollamaDecisionModel",
+    "claudeModel",
+  ])
+    fields[name].value = settings[name];
+  $("#categoryKeywords").append(
+    ...Object.keys(categoryNames).flatMap((category, position) => {
+      const keyword = document.createElement("code");
+      keyword.textContent = category;
+      return position ? [", ", keyword] : [keyword];
+    }),
+  );
+  /**
+   * Say that a key is saved, or take away the box that would forget it.
+   *
+   * @param {keyof typeof remoteEngines} provider
+   * @param {boolean} isSaved
+   */
+  const showKey = (provider, isSaved) => {
+    const { keyField, forgetField } = remoteEngines[provider];
+    if (isSaved) fields[keyField].placeholder = "Saved. Type to replace it";
+    else fields[forgetField].closest("label").remove();
+  };
+  showKey("claude", settings.hasClaudeKey);
+  showKey("jev", settings.hasJevKey);
   const chosen = () => Object.fromEntries(new FormData(form));
   /** @param {string} name */
-  const isTicked = (name) => form.elements[name]?.checked ?? false;
+  const isTicked = (name) => fields[name]?.checked ?? false;
   /**
    * Whether to forget a provider's key. The box counts only while it is on
    * show: ticking it and then choosing another provider hides it.
@@ -200,7 +236,11 @@ export async function showSortingSettings({ close, saved, failed }) {
     $$("[data-provider]").forEach(
       (part) => (part.hidden = part.dataset.provider !== chosen().provider),
     );
-    $$("[data-disclosure]").forEach((part) => (part.hidden = !sendsMail()));
+    const engine = remote();
+    $("#keptUntilQuit").hidden = !engine || settings.persistent;
+    $("#disclosure").hidden = !sendsMail();
+    $("#disclosure [data-company]").textContent = engine?.company ?? "";
+    $("#disclosure [data-engine]").textContent = engine?.engine ?? "";
     $("#saveSorting").textContent = sendsMail()
       ? `Agree and send mail to ${remote().recipient}`
       : "Save";
@@ -226,7 +266,7 @@ export async function showSortingSettings({ close, saved, failed }) {
         ollamaChatModel: String(ollamaChatModel).trim(),
         ollamaDecisionModel: String(ollamaDecisionModel).trim(),
         claudeModel,
-        preferences: form.elements.preferences.value,
+        preferences: fields.preferences.value,
         // Every key is sent, even for a provider not chosen, so none is lost.
         claudeKey,
         jevKey,

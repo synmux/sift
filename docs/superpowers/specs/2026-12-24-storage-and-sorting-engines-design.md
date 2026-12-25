@@ -8,6 +8,7 @@
 > - Sorting is off until the user chooses an engine, so `enabled` starts as `false`.
 > - The settings dialog has an **Off** choice beside the four engines, instead of a tick box.
 > - The button that opens the dialog is called **AI settings**, not **Categories**.
+> - The default language model is `gemma4:e4b-it-qat`, not `inkling-2-mini:26b-a5b-dflash2-nvfp4`.
 
 ## Intent
 

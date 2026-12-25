@@ -34,6 +34,32 @@ test("a slow load reports progress newest first, then finishes without repeats",
   assert.equal(gmail.reads(), 30);
 });
 
+test("each summary asks for the headers that sorting needs, and no text", async () => {
+  const gmail = createFakeGmail(1);
+  const queries = [];
+  const client = {
+    ...gmail,
+    request(path, ...rest) {
+      if (path.startsWith("messages/m"))
+        queries.push(new URL(path, "https://gmail.example/").searchParams);
+      return gmail.request(path, ...rest);
+    },
+  };
+  await refresh(createGmailMailbox({ client }));
+  assert.equal(queries.length, 1);
+  assert.equal(queries[0].get("format"), "metadata");
+  assert.deepEqual(queries[0].getAll("metadataHeaders").sort(), [
+    "Date",
+    "From",
+    "List-Unsubscribe",
+    "List-Unsubscribe-Post",
+    "Subject",
+    "X-GitHub-Reason",
+    "X-GitHub-Recipient",
+    "X-GitHub-Sender",
+  ]);
+});
+
 test("a repeated refresh reads no message again", async () => {
   const gmail = createFakeGmail(25);
   const mailbox = createGmailMailbox({ client: gmail });

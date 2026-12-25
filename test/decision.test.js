@@ -17,6 +17,7 @@ import {
   readDecision,
 } from "../src/sorting/decision.js";
 import { sortingError } from "../src/sorting/problem.js";
+import { githubInbox } from "./github-inbox.js";
 
 const model = "pplx-decider-flash:4b";
 
@@ -122,8 +123,33 @@ suite("decision requests", () => {
         ...describeEmail(message),
       })),
     );
-    assert.equal(guidance.length, 2);
+    assert.equal(guidance.length, 3);
     assert.ok(instructionsFor("").includes(guidance.join(" ")));
+  });
+
+  test("a model is told why GitHub wrote and who acted, but never an account's name", () => {
+    const review = githubInbox.find(
+      ({ kind }) => kind === "person asks for a review",
+    );
+    assert.ok(review);
+    const message = normalize(review.message);
+    const expected = {
+      reasons: ["review_requested"],
+      actor: "person",
+      ownProject: false,
+    };
+    assert.deepEqual(
+      decisionRequest(message, { model }).state.github,
+      expected,
+    );
+    const [described] = JSON.parse(describeMail([message]));
+    assert.deepEqual(described.github, expected);
+    for (const sent of [
+      JSON.stringify(decisionRequest(message, { model })),
+      describeMail([message]),
+    ])
+      assert.doesNotMatch(sent, /mosei|robinashe/i);
+    assert.equal("github" in describeEmail(normalize({ id: "a" })), false);
   });
 
   test("language models get the reader's rules after the guidance", () => {

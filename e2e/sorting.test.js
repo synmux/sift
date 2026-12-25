@@ -139,7 +139,7 @@ suite("categories", { concurrency: 3 }, () => {
     await page.keyboard.press(",");
     assert.equal(await off.isChecked(), true);
     assert.equal(await page.locator("[data-provider]:visible").count(), 0);
-    assert.equal(await page.locator("[data-disclosure]:visible").count(), 0);
+    assert.equal(await page.locator("#disclosure:visible").count(), 0);
     await page.keyboard.press("Escape");
 
     await loadInbox(page);
@@ -272,8 +272,8 @@ suite("categories", { concurrency: 3 }, () => {
       .getByText("Sift will send Anthropic the sender, subject and preview")
       .waitFor();
     assert.match(
-      await page.locator("[data-disclosure]:visible").innerText(),
-      /sorting preferences/,
+      await page.locator("#disclosure:visible").innerText(),
+      /GitHub notification.*project is your own.*sorting preferences/,
     );
     assert.deepEqual(await prompts(), []);
     await page.getByLabel("API key", { exact: true }).fill("sk-ant-test");
@@ -331,8 +331,8 @@ suite("categories", { concurrency: 3 }, () => {
       .getByText("Sift will send TypeSafe the sender, subject and preview")
       .waitFor();
     assert.match(
-      await page.locator("[data-disclosure]:visible").innerText(),
-      /sorting preferences/,
+      await page.locator("#disclosure:visible").innerText(),
+      /GitHub notification.*project is your own.*sorting preferences/,
     );
     assert.deepEqual(await prompts(), []);
     await page.getByLabel("Jev API key").fill("jev-test");

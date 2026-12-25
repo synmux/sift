@@ -11,7 +11,11 @@ import { createFormatter } from "../src/core/logging.js";
 import { normalize } from "../src/core/mail.js";
 import { createMockMailbox } from "../src/core/mailbox-mock.js";
 import { createMemoryStore, createStores } from "../src/core/stores.js";
-import { categories, readAnswer } from "../src/sorting/categories.js";
+import {
+  categories,
+  describeEmail,
+  readAnswer,
+} from "../src/sorting/categories.js";
 import { createClaude } from "../src/sorting/claude.js";
 import { createDecider } from "../src/sorting/decision.js";
 import { createJev, jevModel } from "../src/sorting/jev.js";
@@ -32,6 +36,7 @@ import {
   nextCategory,
 } from "../ui/sorting.js";
 import { createFakeModels } from "./fake-models.js";
+import { githubInbox } from "./github-inbox.js";
 import { captureLogs, recordText } from "./log-capture.js";
 import { createTestCipher } from "./test-cipher.js";
 
@@ -178,7 +183,7 @@ suite("sorting", () => {
     assert.equal(state.categories["mock-0-0"], "bulk");
     assert.ok(models.prompts.every(({ to }) => to === "ollama"));
     const [{ body }] = models.prompts;
-    assert.equal(body.model, "inkling-2-mini:26b-a5b-dflash2-nvfp4");
+    assert.equal(body.model, "gemma4:e4b-it-qat");
     assert.equal(body.think, false);
     assert.doesNotMatch(JSON.stringify(body), /Take your time/, "full text");
   });
@@ -690,6 +695,49 @@ suite("sorting", () => {
     assert.equal(models.prompts.length, 0);
   });
 
+  test("agreeing to send less does not cover what Sift sends now", async (context) => {
+    const { directory, models, mailbox, messages, start } =
+      await install(context);
+    const keyStore = createCredentialStore({
+      slot: createStores({
+        openStore: (name, options) =>
+          new Conf({ ...options, configName: name, cwd: directory }),
+      }).slot("sorting"),
+      cipher: createTestCipher(),
+    });
+    const own = githubInbox.find(({ kind }) => kind === "own activity");
+    assert.ok(own);
+    for (const use of [useClaude, useJev]) {
+      const { provider } = use;
+      await (await start()).configure(use, account);
+      const { credentials } = await keyStore.load();
+      const { disclosure, ...earlier } = credentials.agreed;
+      assert.equal(typeof disclosure, "number");
+      for (const agreed of [
+        earlier,
+        { ...earlier, disclosure: disclosure - 1 },
+      ]) {
+        await keyStore.save({ ...credentials, agreed });
+        const sorter = await start();
+        const waiting = sorter.sort(mailbox, [...messages, own.message], {
+          account,
+        });
+        assert.equal(waiting.problem?.code, `${provider}_consent_needed`);
+        // Sift sorts this one itself, so it needs nobody's agreement.
+        assert.deepEqual(waiting.categories, {
+          [own.message.id]: "notification",
+        });
+        // Agreeing again, with nothing else changed, is enough.
+        await sorter.configure(use, account);
+        assert.equal(
+          sorter.sort(mailbox, [], { account, retry: true }).problem,
+          null,
+        );
+      }
+    }
+    assert.equal(models.prompts.length, 0);
+  });
+
   test("a key typed for another engine is still saved", async (context) => {
     const { start } = await install(context);
     await (await start()).configure({ ...useOllama, jevKey }, account);
@@ -1059,6 +1107,71 @@ suite("sorting", () => {
     assert.equal(state.sorted, 40);
     assert.ok(!Object.values(state.categories).includes("receipt"));
     assert.equal(asked().length, 4);
+  });
+
+  test("the reader's own GitHub activity is sorted without a model", async (context) => {
+    const inbox = githubInbox.map(({ message }) => message);
+    const isOwn = ({ kind }) => kind === "own activity";
+    const own = githubInbox.filter(isOwn).map(({ message }) => message.id);
+    /** What the engine should be told about some emails, in any order. */
+    const previewsOf = (emails) =>
+      emails
+        .map(({ message }) => describeEmail(normalize(message)).preview)
+        .sort();
+    /** The previews that the engine was sent since the last time. */
+    const takePreviews = (models) =>
+      models.prompts
+        .splice(0)
+        .flatMap(({ body }) =>
+          body.state ? [body.state] : JSON.parse(body.messages.at(-1).content),
+        )
+        .map(({ preview }) => preview)
+        .sort();
+    const others = previewsOf(githubInbox.filter((email) => !isOwn(email)));
+    for (const use of [useOllama, useDecision, useClaude, useJev]) {
+      const { models, start, settle } = await install(context);
+      const sorter = await start({ use });
+      const { categories: given, sorted } = await settle(sorter, inbox);
+      assert.equal(sorted, inbox.length, use.provider);
+      assert.deepEqual(takePreviews(models), others, use.provider);
+      for (const id of own) assert.equal(given[id], "notification");
+
+      // The reader's own rules may be about these, so a model reads them.
+      models.decide = () => "bulk";
+      models.answer = (emails) =>
+        JSON.stringify(
+          Object.fromEntries(emails.map(({ number }) => [number, "bulk"])),
+        );
+      await sorter.configure(
+        { ...use, preferences: "My own GitHub activity is bulk." },
+        account,
+      );
+      const again = await settle(sorter, inbox);
+      assert.deepEqual(
+        takePreviews(models),
+        previewsOf(githubInbox),
+        use.provider,
+      );
+      for (const id of own) assert.equal(again.categories[id], "bulk");
+    }
+  });
+
+  test("mail sorted without a model doesn't hide that the model is useless", async (context) => {
+    const { models, start, settle } = await install(context);
+    models.answer = () => "nonsense";
+    const sorter = await start({ use: useClaude });
+    const own = githubInbox.filter(({ kind }) => kind === "own activity");
+    const others = githubInbox.filter(({ kind }) => kind === "bot chatter");
+    const messagesOf = (emails) => emails.map(({ message }) => message);
+    const some = messagesOf([...own, ...others.slice(0, 3)]);
+    const state = await settle(sorter, some);
+    assert.equal(state.problem?.code, "answers_unusable");
+    assert.equal(state.failed, 3);
+    assert.equal(Object.keys(state.categories).length, own.length);
+    // With nothing to ask about, there is nothing to report either.
+    const alone = await settle(await start(), messagesOf(own));
+    assert.equal(alone.problem, null);
+    assert.equal(alone.sorted, own.length);
   });
 
   test("messages the model refuses are paid for once, and block nothing", async (context) => {
