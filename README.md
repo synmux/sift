@@ -6,7 +6,9 @@ Sift runs on macOS, Windows, and Linux. It talks to Gmail from your computer, wi
 
 ## Install
 
-Download the file for your system from the [releases page](https://github.com/synmux/sift/releases).
+There is no release to download yet. Until there is, [run Sift from its source](#develop).
+
+Releases will appear on the [releases page](https://github.com/synmux/sift/releases), with a file for each system:
 
 | System  | File                     | Notes                                                                                           |
 | ------- | ------------------------ | ----------------------------------------------------------------------------------------------- |
@@ -14,7 +16,7 @@ Download the file for your system from the [releases page](https://github.com/sy
 | Windows | `windows-setup.exe`      | The installer isn't signed. If SmartScreen stops it, select **More info**, then **Run anyway**. |
 | Linux   | `.AppImage` or `.deb`    | To stay signed in after you quit, you need a password store such as GNOME Keyring or KWallet.   |
 
-Sift checks GitHub for a new release when it starts and once a day after that. It installs a new release when you quit.
+An installed Sift checks GitHub for a new release when it starts and once a day after that. It downloads a new release in the background, tells you when it is ready, and installs it when you quit. If you installed the `.deb`, Linux may ask for an administrator's password at that point.
 
 To look around before you connect anything, select **Try a sample inbox**.
 
@@ -36,6 +38,8 @@ When Sift starts, it waits for you to select **Load my inbox** before it loads a
 
 An action applies to the senders you selected. With no selection, it applies to the message in focus, or to every message from the current sender.
 
+The filter chooses which senders you see, not which of their messages. If one subject matches, the sender's other messages are still there, and an action on the sender covers them all. Senders you selected stay selected when the filter hides them, so check the line beside the **Open in Gmail** button, which says what an action will reach.
+
 | Key                  | Action                                   |
 | -------------------- | ---------------------------------------- |
 | `j` / `k`, `↓` / `↑` | Move through senders or messages         |
@@ -56,8 +60,8 @@ An action applies to the senders you selected. With no selection, it applies to 
 | `t`                  | Switch between the light and dark themes |
 | `?`                  | Show these shortcuts                     |
 
-- **Undo** covers your last 20 actions until you quit. It can't reverse an unsubscribe.
-- **Unsubscribe** uses the sender's one-click address or email address if there is one. Otherwise, it opens the sender's page in your browser.
+- **Undo** covers your last 20 actions, until you quit or sign out. It can't reverse an unsubscribe.
+- **Unsubscribe** asks you to confirm first. It uses the sender's one-click address or email address if there is one. Otherwise, it opens the sender's page in your browser. It refuses a one-click address that leads to a private network.
 - **Large inboxes** load up to 1,000 of your newest unread messages. Google limits how fast an app can read, so Sift loads about 200 a minute after the first 200. You can work while it loads. The row below the header shows how far loading and sorting have got, with a tick when each finishes. If the model gives some messages no category, a **Retry** button beside the sorting bar counts them. Select it to ask about them again.
 
 ## Sort mail into categories
@@ -104,7 +108,7 @@ For either engine, you can type the name of another model that you have download
 
 These two send part of each unread message to another company, so Sift asks you to agree first. Your agreement covers one engine and one Gmail account, and Sift asks again whenever you save the settings.
 
-- **Claude** needs an [Anthropic API key](https://platform.claude.com/settings/keys), and Anthropic charges you for each use. Anthropic doesn't let apps like Sift use a Claude subscription directly. Some subscriptions include monthly API credit, which works with a key.
+- **Claude** lets you choose Haiku, Sonnet, or Opus, and starts with Haiku. It needs an [Anthropic API key](https://platform.claude.com/settings/keys), and Anthropic charges you for each use. Anthropic doesn't let apps like Sift use a Claude subscription directly. Some subscriptions include monthly API credit, which works with a key.
 - **Jev** needs a [TypeSafe API key](https://console.typesafe.ai/keys), and TypeSafe charges you for each use. In December 2026 it listed Jev at $0.042 for each million input tokens, with output free. Check [TypeSafe's prices](https://typesafe.ai/pricing) before you rely on that. Sift always uses the model `jev-1.16.0`.
 
 ### Sorting preferences
@@ -122,22 +126,21 @@ Every engine gets your rules. A model can still get one wrong, so check a catego
 
 Your mail goes between Google and your computer. If you choose to sort it with Claude or Jev, Sift also sends the sender, subject, and preview of each unread message to Anthropic or TypeSafe. Your sorting preferences go too. Sift keeps your mail in memory and discards it when you quit. For details, see [PRIVACY.md](PRIVACY.md).
 
-## Update from an earlier build
+## Where Sift keeps its files
 
-This version keeps settings and secrets in new files, and doesn't read the old ones:
-
-- Sign in to Google again, and add your client file again if Sift asks for it.
-- Enter your API keys again.
-- Check your sorting settings and your theme. Both start from their defaults, so sorting is off until you choose an engine in **AI settings**.
-- A damaged `preferences.json` also turns sorting off, for example, after a mistake in a hand edit. To fix it, select **AI settings**, choose an engine, check the rest, and save.
-
-You can delete the old `credentials`, `claude-key`, and `sorting.json` files, if you have them. They are in Sift's data folder:
+Sift keeps your settings, sign-in, and API keys in its data folder:
 
 | System  | Folder                               |
 | ------- | ------------------------------------ |
 | macOS   | `~/Library/Application Support/Sift` |
 | Windows | `%APPDATA%\Sift`                     |
 | Linux   | `~/.config/Sift`                     |
+
+- `preferences.json` holds your theme and sorting settings. A mistake in a hand edit turns sorting off. To fix it, select **AI settings**, choose an engine, check the rest, and save.
+- `secrets.json` holds your sign-in and API keys, encrypted for your account on this computer. Sift can't read a copy of it on another computer, so sign in and enter your keys again there.
+- To find the logs, select **Help**, then **Open Logs**.
+
+Builds from before 24 December 2026 used files called `credentials`, `claude-key`, and `sorting.json`. Sift no longer reads them, so you can delete them.
 
 ## Solve problems
 
@@ -158,6 +161,14 @@ You can delete the old `credentials`, `claude-key`, and `sorting.json` files, if
 | "TypeSafe is busy, or you've reached its limit"                                            | Wait, then refresh.                                                                                                                           |
 | "Couldn't reach TypeSafe"                                                                  | Check your connection, then refresh.                                                                                                          |
 | "Jev couldn't sort your mail"                                                              | Refresh to try again. If it keeps happening, choose another engine.                                                                           |
+| "Ollama isn't running"                                                                     | Start or install Ollama, then refresh.                                                                                                        |
+| "That Ollama model runs in the cloud"                                                      | Choose a model that runs on your computer.                                                                                                    |
+| "Your Claude account has no API credit"                                                    | Add credit on Anthropic's site, then refresh.                                                                                                 |
+| "The model's answers made no sense"                                                        | Choose a different model.                                                                                                                     |
+| "Google signed you in without access to Gmail"                                             | Sign in again, and leave Gmail access ticked on Google's page.                                                                                |
+| "Your saved sign-in can't be read on this computer"                                        | Sign in again to replace it.                                                                                                                  |
+| "You're signed out here, but Google couldn't be told"                                      | Remove Sift from your [Google account permissions](https://myaccount.google.com/permissions).                                                 |
+| "This sender has no unsubscribe link"                                                      | Archive the mail with `e`, or open it in Gmail with `g` and unsubscribe there.                                                                |
 | "Retry 3 failed" beside the sorting bar                                                    | The model gave three messages no category. Select the button to ask again, which Claude and Jev charge for, or choose another engine.         |
 | Anything else                                                                              | Select **Help**, then **Open Logs**, and [report the problem](https://github.com/synmux/sift/issues). The logs leave out what your mail says. |
 
@@ -170,20 +181,22 @@ pnpm install
 pnpm start
 ```
 
-| Command         | What it does                                                            |
-| --------------- | ----------------------------------------------------------------------- |
-| `pnpm start`    | Runs the app.                                                           |
-| `pnpm dev`      | Serves the page with the sample inbox at the `HOST` and `PORT` you set. |
-| `pnpm check`    | Checks types.                                                           |
-| `pnpm format`   | Formats every file.                                                     |
-| `pnpm test`     | Runs the unit tests.                                                    |
-| `pnpm e2e`      | Drives the app, out of sight, against a fake Google.                    |
-| `pnpm run pack` | Packages an unsigned app for your computer in `dist`.                   |
-| `pnpm smoke`    | Starts the packaged app and checks that it loads.                       |
+| Command         | What it does                                                 |
+| --------------- | ------------------------------------------------------------ |
+| `pnpm start`    | Runs the app.                                                |
+| `pnpm dev`      | Serves the page with the sample inbox, for work on the page. |
+| `pnpm check`    | Checks types.                                                |
+| `pnpm format`   | Formats every file.                                          |
+| `pnpm test`     | Runs the unit tests.                                         |
+| `pnpm e2e`      | Drives the app, out of sight, against a fake Google.         |
+| `pnpm run pack` | Packages an unsigned app for your computer in `dist`.        |
+| `pnpm smoke`    | Starts the packaged app and checks that it loads.            |
 
-`SIFT_LOG_LEVEL` sets how much Sift logs: `trace`, `debug`, `info`, `warning`, `error`, or `fatal`.
+Run `pnpm run pack` before `pnpm smoke`.
 
-The design is in [AGENTS.md](AGENTS.md), and the release steps are in [docs/releasing.md](docs/releasing.md).
+- [docs/development.md](docs/development.md) covers environment variables, separate profiles, tests on Linux, and the API.
+- [AGENTS.md](AGENTS.md) covers the structure and the rules that the code follows.
+- [docs/releasing.md](docs/releasing.md) covers releases and signing.
 
 ## Licence
 

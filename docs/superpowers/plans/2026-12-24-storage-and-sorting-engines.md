@@ -1,5 +1,9 @@
 # Electron 46, stores, four sorting engines and preferences: implementation plan
 
+> **Status on 25 December 2026:** built, and merged to `main` on 24 December. This is a record, not work to carry out. The boxes below were never ticked, but the code and tests for every task are in place.
+>
+> For what has changed since, see the note at the top of [the design](../specs/2026-12-24-storage-and-sorting-engines-design.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Move Sift to Electron 46, keep every setting in electron-store and every secret in `safeStorage` ciphertext, add Ollama decision and TypeSafe Jev engines beside Ollama chat and Claude, and let the user steer sorting with free-text preferences.

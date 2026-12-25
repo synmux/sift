@@ -28,13 +28,17 @@ export async function openInBrowser(link) {
 
 /**
  * Hold every page to Sift's own content: no permissions, no navigation, no
- * new windows, no embedded pages. Links go to the user's browser.
+ * new windows, no embedded pages, no spelling dictionary from Google. Links go
+ * to the user's browser.
  */
 export function restrictWebContents() {
   session.defaultSession.setPermissionRequestHandler(
     (_contents, _permission, decide) => decide(false),
   );
   session.defaultSession.setPermissionCheckHandler(() => false);
+  // With a language set, Electron asks Google for its spelling dictionary at
+  // each start, even when no window checks spelling. Does nothing on macOS.
+  session.defaultSession.setSpellCheckerLanguages([]);
   app.on("web-contents-created", (_event, contents) => {
     contents.setWindowOpenHandler(({ url }) => {
       openInBrowser(url);
@@ -68,7 +72,7 @@ export function createWindow({ hidden = false, onFailed }) {
       sandbox: true,
       contextIsolation: true,
       nodeIntegration: false,
-      // Spell checking would download dictionaries from Google.
+      // Sift has nothing to spell-check.
       spellcheck: false,
     },
   });
