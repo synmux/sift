@@ -235,6 +235,19 @@ suite("the app", { concurrency: 3 }, () => {
     await page.keyboard.up("Enter");
     assert.equal(await page.locator("#dialog").isVisible(), true);
     await page.keyboard.press("Escape");
+    // Nor can it press the button that a dialog starts on.
+    await page.locator("#account").focus();
+    await page.keyboard.down("Enter");
+    await page.locator("#dialog button:focus").waitFor();
+    await page.keyboard.down("Enter");
+    await page.waitForTimeout(200);
+    await page.keyboard.up("Enter");
+    assert.equal(await page.locator("#dialog").isVisible(), true);
+    assert.equal(
+      await page.evaluate(() => document.body.dataset.screen),
+      "inbox",
+    );
+    await page.keyboard.press("Escape");
     // Nor can it answer the question it has just raised.
     await page.locator('[data-action="unsubscribe"]').focus();
     await page.keyboard.down("Enter");

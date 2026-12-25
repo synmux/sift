@@ -706,8 +706,7 @@ function labelPicker() {
   input.onkeydown = (e) => {
     if (e.key === "Enter") {
       e.preventDefault();
-      // Held down since it opened the picker, Enter has chosen nothing.
-      if (!e.repeat) $("#labelOptions button")?.click();
+      $("#labelOptions button")?.click();
     }
   };
   showLabelOptions();
@@ -775,6 +774,18 @@ document.addEventListener("click", (e) => {
   const usedPointer = e.detail > 0;
   if (usedPointer) target.closest("button")?.blur();
 });
+// Held down since it opened a dialog, Enter has chosen nothing there. So it acts
+// once on any screen, except to add lines. This runs before any other handler.
+document.addEventListener(
+  "keydown",
+  (e) => {
+    const target = /** @type {HTMLElement} */ (e.target);
+    if (e.key !== "Enter" || !e.repeat || target.matches("textarea")) return;
+    e.preventDefault();
+    e.stopPropagation();
+  },
+  { capture: true },
+);
 document.addEventListener("keydown", (e) => {
   const target = /** @type {HTMLElement} */ (e.target);
   if (
@@ -799,8 +810,7 @@ document.addEventListener("keydown", (e) => {
       target.id !== "closeDialog"
     ) {
       e.preventDefault();
-      // Held down since it opened the dialog, Enter has agreed to nothing.
-      if (!e.repeat) confirmAction?.();
+      confirmAction?.();
     }
     return;
   }
