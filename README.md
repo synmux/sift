@@ -6,7 +6,7 @@ Sift runs on macOS, Windows, and Linux. It talks to Gmail from your computer, wi
 
 ## Install
 
-There is no release to download yet. Until there is, [run Sift from its source](#develop).
+There is no release to download yet. Until there is, [download a build from CI](docs/ci-builds.md) or [run Sift from its source](#develop).
 
 Releases will appear on the [releases page](https://github.com/synmux/sift/releases), with a file for each system:
 
@@ -19,8 +19,6 @@ Releases will appear on the [releases page](https://github.com/synmux/sift/relea
 An installed Sift checks GitHub for a new release when it starts and once a day after that. It downloads a new release in the background, tells you when it is ready, and installs it when you quit. If you installed the `.deb`, Linux may ask for an administrator's password at that point.
 
 To look around before you connect anything, select **Try a sample inbox**.
-
-To try a change before it is released, [download a build from CI](docs/ci-builds.md).
 
 ## Connect your Gmail account
 

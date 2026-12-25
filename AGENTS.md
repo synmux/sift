@@ -48,8 +48,7 @@ flowchart LR
 | `scripts/`      | Starting Sift from source, and the check on a packaged app.                    |
 | `test/`         | Unit tests, with fakes for Gmail and Google.                                   |
 | `e2e/`          | Playwright tests that drive the real app with a fake Google inside it.         |
-| `scripts/`      | The smoke test for a packaged app.                                             |
-| `build/`        | The icon and the macOS entitlements, for electron-builder.                     |
+| `build/`        | The icon, macOS entitlements, and disk image background, for electron-builder. |
 | `docs/`         | Guides to development and releases, and dated designs and plans.               |
 
 Modules export factories that take their dependencies, such as `createSession({ store, fetcher, openBrowser })`. Keep module-level state out of `src/`.
