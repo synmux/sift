@@ -2,7 +2,7 @@
 
 > **Status on 25 December 2026:** built, and merged to `main` on 24 December. This is a record, not work to carry out.
 >
-> One step has no record of being done: the gate in Task 3, signing in with a real Personal mode client.
+> The gate in Task 3 was passed last. On 25 December, the owner confirmed that Sift works with their real Gmail on macOS, through a Personal mode client. Nobody has tried real Gmail on Windows or Linux yet.
 >
 > What has changed since:
 >
@@ -96,7 +96,7 @@
 - [x] Test the store: file mode `0600`, atomic replace, no plaintext on disk, unreadable file gives a notice, unavailable cipher keeps the session in memory.
 - [x] Test the session end to end against the fake Google server: sign in, restart and restore, `invalid_grant` returns to signed out and keeps the client, sign-out revokes, a second sign-in replaces the first, Gmail API disabled, no secrets in logs.
 - [x] Implement, run `pnpm test`, commit.
-- [ ] **Gate:** sign in with a real Personal mode client. If Google refuses `gmail.modify`, stop.
+- [x] **Gate:** sign in with a real Personal mode client. If Google refuses `gmail.modify`, stop. _Confirmed on macOS on 25 December 2026._
 
 ## Task 4: Electron shell
 
