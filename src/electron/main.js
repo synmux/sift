@@ -71,7 +71,13 @@ async function start() {
     openStore: (name, options) => new ElectronStore({ ...options, name }),
   });
   const themeStore = createThemeStore(stores.section("theme"));
-  matchTheme(themeStore.load());
+  /** The saved theme, which the window has to match whenever it is used. */
+  const useSavedTheme = () => {
+    const theme = themeStore.load();
+    matchTheme(theme);
+    return theme;
+  };
+  useSavedTheme();
   const session = createSession({
     store: createCredentialStore({ slot: stores.slot("google"), cipher }),
     fetcher,
@@ -100,7 +106,7 @@ async function start() {
   ]);
   const handle = createApi({
     getWorkspace: session.workspace,
-    assets: createAssets({ theme: themeStore.load }),
+    assets: createAssets({ theme: useSavedTheme }),
     routes: {
       ...createSessionRoutes(session),
       ...createSortingRoutes(sorter, session),

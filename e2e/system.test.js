@@ -89,6 +89,13 @@ suite("Sift on the desktop", { concurrency: 3 }, () => {
       "the theme turns light",
     );
     assert.deepEqual(await surroundings(), ["light", "#fcfcfc"]);
+    // If a theme can't be saved, the page returns to the saved one when it is
+    // loaded again, and the window has to go with it.
+    await sift.app.evaluate(({ nativeTheme }) => {
+      nativeTheme.themeSource = "dark";
+    });
+    await sift.page.reload();
+    assert.deepEqual(await surroundings(), ["light", "#fcfcfc"]);
     const page = await sift.restart();
     await page.getByText("Try a sample inbox").waitFor();
     assert.deepEqual(await surroundings(), ["light", "#fcfcfc"]);

@@ -148,6 +148,13 @@ suite("the development Electron's name and icon", () => {
     assert.notEqual(second, first);
     assert.equal(await readFile(first, "utf8"), "the executable");
     assert.equal(await readFile(second, "utf8"), "the executable");
+    // The same version for another architecture has the same Info.plist.
+    await writeFile(
+      join(electronApp, "Contents", "MacOS", "Electron"),
+      "another architecture",
+    );
+    const third = await brandElectron(options);
+    assert.equal(await readFile(third, "utf8"), "another architecture");
   });
 
   test("starts that overlap share one complete copy", async (context) => {
