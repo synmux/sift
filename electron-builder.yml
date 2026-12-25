@@ -46,6 +46,14 @@ mac:
     - target: zip
       arch: [x64, arm64]
 
+# The window is as big as build/background.png, which shows where to drag.
+dmg:
+  iconSize: 96
+  iconTextSize: 13
+  contents:
+    - { x: 130, y: 190, type: file }
+    - { x: 410, y: 190, type: link, path: /Applications }
+
 win:
   icon: build/icon.png
   target:

@@ -23,7 +23,7 @@ Windows packages are unsigned, and Linux packages don't need a signature.
 1. Set `version` in `package.json` and commit the change.
 2. Tag that commit with the same version, and push the tag:
 
-   ```fish
+   ```sh
    git tag v1.2.0
    git push origin v1.2.0
    ```

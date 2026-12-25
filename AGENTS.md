@@ -48,8 +48,7 @@ flowchart LR
 | `scripts/`      | Starting Sift from source, and the check on a packaged app.                    |
 | `test/`         | Unit tests, with fakes for Gmail and Google.                                   |
 | `e2e/`          | Playwright tests that drive the real app with a fake Google inside it.         |
-| `scripts/`      | The smoke test for a packaged app.                                             |
-| `build/`        | The icon and the macOS entitlements, for electron-builder.                     |
+| `build/`        | The icon, macOS entitlements, and disk image background, for electron-builder. |
 | `docs/`         | Guides to development and releases, and dated designs and plans.               |
 
 Modules export factories that take their dependencies, such as `createSession({ store, fetcher, openBrowser })`. Keep module-level state out of `src/`.
@@ -88,6 +87,7 @@ Modules export factories that take their dependencies, such as `createSession({ 
 - On Windows, Playwright puts each argument in quotes without escaping backslashes. An app path that ends in one takes in the rest of the command line, and the launch times out.
 - GitHub accepts code scanning results only from public repositories, or from organisations that pay for Code Security. This one is public. If it ever goes private, the DevSkim workflow keeps its results as an artifact instead.
 - Playwright can't attach to a packaged app. Electron's fuses, which are switches set at build time, turn off the debugging it needs. That is why `scripts/smoke-packaged.js` reads the log.
+- CI offers its packages for download, as `docs/ci-builds.md` describes. An artifact zipped by `upload-artifact` loses executable bits, so CI uploads finished files with `archive: false`, which takes one file at a time and ignores `name`.
 - `checkForUpdatesAndNotify` in electron-updater leaves a failed download as an unhandled rejection, which stops the app. Use `createUpdateCheck`.
 - Each system must build both architectures in one run. macOS and Windows update manifests don't include the architecture in their names.
 - `spellcheck: false` doesn't stop Electron asking Google for a spelling dictionary at startup on Windows and Linux, and neither does `setSpellCheckerEnabled(false)`. `setSpellCheckerLanguages([])` in `window.js` does, so keep it.

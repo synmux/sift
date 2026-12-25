@@ -6,7 +6,7 @@ Sift runs on macOS, Windows, and Linux. It talks to Gmail from your computer, wi
 
 ## Install
 
-There is no release to download yet. Until there is, [run Sift from its source](#develop).
+There is no release to download yet. Until there is, [download a build from CI](docs/ci-builds.md) or [run Sift from its source](#develop).
 
 Releases will appear on the [releases page](https://github.com/synmux/sift/releases), with a file for each system:
 

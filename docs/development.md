@@ -22,7 +22,7 @@ A log level that Sift doesn't know stops it at startup.
 
 To work in a profile of its own, name a folder:
 
-```fish
+```sh
 pnpm start --user-data-dir=/tmp/sift-dev
 ```
 
@@ -42,29 +42,31 @@ Keep `HOST` on this computer, as it is by default. The server has no sign-in. If
 
 `pnpm e2e` and `pnpm smoke` open the real app, so they need a display. On a machine without one, use a virtual one:
 
-```fish
+```sh
 xvfb-run --auto-servernum pnpm e2e
 ```
 
 In a container that runs as root, set `CI` as well:
 
-```fish
-env CI=1 xvfb-run --auto-servernum pnpm e2e
+```sh
+CI=1 xvfb-run --auto-servernum pnpm e2e
 ```
 
 One sign-in test needs a secret service, so it never runs on Linux.
 
 ## Checks on GitHub
 
-| Workflow               | Runs on                                                                           | What it does                                                                 |
-| ---------------------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| **CI**                 | Pull requests and pushes to `main`                                                | Checks formatting and types, runs every test, then packages and starts Sift. |
-| **devskim**            | Pull requests and pushes to `main`                                                | Scans the code for security problems.                                        |
-| **Release**            | Tags that start with `v`                                                          | Builds a draft release. See [releasing.md](releasing.md).                    |
-| **Claude Code Review** | Pull requests by the owner or a collaborator, from this repository's own branches | Reviews the change.                                                          |
-| **Claude Code**        | `@claude` from the owner or a collaborator                                        | Answers in the issue or pull request.                                        |
+| Workflow               | Runs on                                                                           | What it does                                                                                                  |
+| ---------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| **CI**                 | Pull requests and pushes to `main`                                                | Checks formatting and types, runs every test, then packages and starts Sift. Keeps the packages for download. |
+| **devskim**            | Pull requests and pushes to `main`                                                | Scans the code for security problems.                                                                         |
+| **Release**            | Tags that start with `v`                                                          | Builds a draft release. See [releasing.md](releasing.md).                                                     |
+| **Claude Code Review** | Pull requests by the owner or a collaborator, from this repository's own branches | Reviews the change.                                                                                           |
+| **Claude Code**        | `@claude` from the owner or a collaborator                                        | Answers in the issue or pull request.                                                                         |
 
 CI runs on macOS, Windows, and Linux. `pnpm check` checks only types, and CI also fails on formatting, so run `pnpm format` before you push.
+
+Every CI run that passes offers its packages for download for 90 days. See [ci-builds.md](ci-builds.md). To make the same ones yourself, pass `pnpm run build` the targets that `.github/workflows/ci.yml` lists for your system.
 
 ## API routes
 
