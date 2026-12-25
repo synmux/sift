@@ -137,27 +137,32 @@ suite("the app", { concurrency: 3 }, () => {
     await labelled.first().waitFor({ state: "detached" });
   });
 
-  test("a preview that fails late leaves the next one alone", async (context) => {
-    const { page } = await launchSample(context);
-    await page.evaluate(() => {
-      const realFetch = window.fetch;
-      let isFirst = true;
-      window.fetch = async (address, options) => {
-        if (!String(address).startsWith("/api/message/") || !isFirst)
-          return realFetch(address, options);
-        isFirst = false;
-        await new Promise((resolve) => (globalThis.failFirst = resolve));
-        return Response.json({ error: "Too late" }, { status: 500 });
-      };
+  const lateFailures = [
+    { next: "one", keys: ["j", "Enter"] },
+    { next: "time it is open", keys: ["Escape", "Enter"] },
+  ];
+  for (const { next, keys } of lateFailures)
+    test(`a preview that fails late leaves the next ${next} alone`, async (context) => {
+      const { page } = await launchSample(context);
+      await page.evaluate(() => {
+        const realFetch = window.fetch;
+        let isFirst = true;
+        window.fetch = async (address, options) => {
+          if (!String(address).startsWith("/api/message/") || !isFirst)
+            return realFetch(address, options);
+          isFirst = false;
+          await new Promise((resolve) => (globalThis.failFirst = resolve));
+          return Response.json({ error: "Too late" }, { status: 500 });
+        };
+      });
+      for (const key of ["Enter", "Enter", ...keys])
+        await page.keyboard.press(key);
+      await page.locator(".message pre", { hasText: "Hello" }).waitFor();
+      await page.evaluate(() => globalThis.failFirst());
+      // Time enough for the failure to be shown, if it were going to be.
+      await page.waitForTimeout(200);
+      assert.match(await page.locator(".message pre").innerText(), /Hello/);
     });
-    for (const key of ["Enter", "Enter", "j", "Enter"])
-      await page.keyboard.press(key);
-    await page.locator(".message pre", { hasText: "Hello" }).waitFor();
-    await page.evaluate(() => globalThis.failFirst());
-    // Time enough for the failure to be shown, if it were going to be.
-    await page.waitForTimeout(200);
-    assert.match(await page.locator(".message pre").innerText(), /Hello/);
-  });
 
   test("moving through messages keeps the focused one in view", async (context) => {
     const { page } = await launchSample(context);
@@ -190,6 +195,12 @@ suite("the app", { concurrency: 3 }, () => {
     }
     await page.keyboard.up("e");
     assert.equal(await total.textContent(), "28");
+    const theme = () =>
+      page.evaluate(() => document.documentElement.dataset.theme);
+    const before = await theme();
+    for (let count = 0; count < 2; count++) await page.keyboard.down("t");
+    await page.keyboard.up("t");
+    assert.notEqual(await theme(), before);
     // Nor can it answer the question it has just raised.
     await page.locator('[data-action="unsubscribe"]').focus();
     await page.keyboard.down("Enter");

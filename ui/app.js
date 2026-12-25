@@ -60,6 +60,7 @@ let groups = [],
   pendingLabelName = "",
   preview = null,
   previewText = "",
+  previewRun = 0,
   lastRefresh,
   /** Whether a refresh is still waiting for its first answer. */
   refreshing = false,
@@ -570,15 +571,18 @@ async function openPreview() {
   const m = g.messages[focus];
   preview = m.id;
   previewText = "Loading message…";
+  const run = ++previewRun;
+  /** Whether nothing has been closed, or opened again, since asking. */
+  const isWanted = () => preview === m.id && run === previewRun;
   render();
   try {
     const d = await api(`/api/message/${encodeURIComponent(m.id)}`);
-    if (preview === m.id) {
+    if (isWanted()) {
       previewText = d.text;
       render();
     }
   } catch (e) {
-    if (preview === m.id) {
+    if (isWanted()) {
       previewText = e.message;
       render();
     }
@@ -776,7 +780,7 @@ document.addEventListener("keydown", (e) => {
     !target.matches('input,textarea,[contenteditable="true"]')
   ) {
     e.preventDefault();
-    toggleTheme();
+    if (!e.repeat) toggleTheme();
     return;
   }
   if (document.body.dataset.screen !== "inbox") return;

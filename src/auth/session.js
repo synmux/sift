@@ -130,8 +130,15 @@ export function createSession({
         // A load can outlast the session it belongs to.
         if (workspace !== opened) return;
         log.oauth.warning("Google ended the session: {code}", { code });
+        const leaving = leave();
+        // Now, as a new sign-in could start while the change is being saved.
+        notice = signInNotice(
+          refusedClientCodes.includes(code)
+            ? "client_refused"
+            : "session_expired",
+        );
         try {
-          await leave();
+          await leaving;
         } catch (error) {
           // The session is over even so. The token left on disk is refused
           // again at the next start.
@@ -139,11 +146,6 @@ export function createSession({
             code: error.code ?? error.name,
           });
         }
-        notice = signInNotice(
-          refusedClientCodes.includes(code)
-            ? "client_refused"
-            : "session_expired",
-        );
       },
     });
     const opened = createWorkspace(
