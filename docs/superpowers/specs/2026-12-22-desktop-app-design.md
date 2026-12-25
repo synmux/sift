@@ -1,6 +1,6 @@
 # Sift as a published desktop app
 
-> **Status on 25 December 2026:** release 1 is built, and merged to `main` on 24 December. It hasn't been published. Release 2 hasn't started. This is a record of the design, and `AGENTS.md` describes Sift as it is now.
+> **Status on 25 December 2026:** release 1 is built, and merged to `main` on 24 December. It hasn't been published. The owner has confirmed that it works with real Gmail on macOS, so a Personal mode client does accept `gmail.modify`. Nobody has tried real Gmail on Windows or Linux yet. Release 2 hasn't started. This is a record of the design, and `AGENTS.md` describes Sift as it is now.
 >
 > What has changed since:
 >
