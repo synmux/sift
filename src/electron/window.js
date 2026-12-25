@@ -76,8 +76,9 @@ export async function pressButton(window, id) {
       const isCovered = document.querySelector("dialog[open]") !== null;
       if (button?.checkVisibility() && !isCovered) button.click();
     })()`);
-  } catch (error) {
-    log.app.error("Could not press a button on the page: {error}", { error });
+  } catch {
+    // Without the error: the page may have put what a message says in it.
+    log.app.error("Could not press a button on the page");
   }
 }
 
