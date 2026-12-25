@@ -129,17 +129,29 @@ suite("Sift on the desktop", { concurrency: 3 }, () => {
     const settings = dialog.getByRole("heading", {
       name: "Sort mail into categories",
     });
+    /** Choose the item, and count the presses that reach the page's button. */
+    const pressesFromMenu = async () => {
+      await page.evaluate(() => {
+        globalThis.presses = 0;
+        document
+          .querySelector("#aiSettings")
+          .addEventListener("click", () => globalThis.presses++);
+      });
+      await chooseMenuItem(app, "AI Settings…");
+      // Scripts run in the order they are sent, so the menu's has finished.
+      return app.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows()[0].webContents.executeJavaScript(
+          "globalThis.presses",
+        ),
+      );
+    };
     // The sign-in screen has no settings to open.
     await page.getByText("Try a sample inbox").waitFor();
-    await chooseMenuItem(app, "AI Settings…");
-    assert.equal(await dialog.isVisible(), false);
+    assert.equal(await pressesFromMenu(), 0);
     await openSample(page);
     await page.keyboard.press("?");
     await dialog.getByText("Show shortcuts").waitFor();
-    await chooseMenuItem(app, "AI Settings…");
-    // Long enough for the settings to have replaced the shortcuts.
-    await page.waitForTimeout(300);
-    assert.equal(await dialog.getByText("Show shortcuts").isVisible(), true);
+    assert.equal(await pressesFromMenu(), 0);
     await page.keyboard.press("Escape");
     await chooseMenuItem(app, "AI Settings…");
     await settings.waitFor();
