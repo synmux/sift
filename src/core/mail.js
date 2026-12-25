@@ -129,8 +129,9 @@ function addressIn(from, start) {
     else if (character === ")" && inComment) commentDepth--;
     else if (!inComment) address += character;
   }
-  // With a quote or comment that never closes, the first bracket has to do.
-  if (quoted || commentDepth > 0)
+  // With a quote that never closes, the first bracket has to do. The same goes
+  // for a comment that never closes, unless the address came before it.
+  if (quoted || (commentDepth > 0 && !address.trim()))
     address = from.slice(start + 1, end).split(">", 1)[0];
   return address.trim();
 }

@@ -113,6 +113,9 @@ test("the sender is the address that mail came from, whatever their name says", 
     ["Ada@Home :( <ada@news.example>", "ada@news.example", "Ada@Home :("],
     ['Ada <"ada@news.example>', '"ada@news.example', "Ada"],
     ['"Ada <ada@news.example>', "ada@news.example", "Ada"],
+    ["Ada <ada@news.example (work>", "ada@news.example", "Ada"],
+    ["Ada <(work) ada@news.example (oops>", "ada@news.example", "Ada"],
+    ["Ada <(ada@news.example>", "(ada@news.example", "Ada"],
     ["", "", ""],
   ])
     assert.deepEqual(read(value), [email, displayName], value);
