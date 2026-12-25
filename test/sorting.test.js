@@ -335,8 +335,26 @@ suite("sorting", () => {
     const { models, start, settle } = await install(context);
     const sorter = await start({ use: useOllama });
     models.chatStatusOf = () => 400;
-    assert.equal((await settle(sorter)).problem?.code, "ollama_failed");
-    assert.equal(models.prompts.length, 2);
+    assert.equal((await settle(sorter)).problem?.code, "answers_unusable");
+    // Two batches, and five emails alone from each.
+    assert.equal(models.prompts.length, 12);
+  });
+
+  test("an email too long for Ollama even alone does not stop the rest", async (context) => {
+    const { models, messages, start, settle } = await install(context);
+    const sorter = await start({ use: useOllama });
+    const tooLong = normalize(messages[2]);
+    models.chatStatusOf = (emails) =>
+      emails.some(({ subject }) => subject === tooLong.subject) ? 413 : 200;
+    models.answer = (emails) =>
+      JSON.stringify(
+        Object.fromEntries(emails.map(({ number }) => [number, "bulk"])),
+      );
+    const state = await settle(sorter);
+    assert.equal(state.problem, null);
+    assert.equal(state.sorted, 40);
+    assert.equal(state.failed, 1);
+    assert.equal(state.categories[tooLong.id], undefined);
   });
 
   test("an email the decision model can't answer is asked about once, and blocks nothing", async (context) => {

@@ -134,14 +134,10 @@ export function createOllamaChat({ fetcher }) {
         ],
       };
       // Together, long emails can exceed the context window. Without an answer,
-      // the sorter asks about each alone. One refused alone stops the run, as
-      // the fault is then unlikely to be its length.
-      const reply = await call(
-        "/api/chat",
-        signal,
-        request,
-        messages.length > 1 ? { about: "several emails" } : {},
-      );
+      // the sorter asks about each alone, and gives up if none gets one.
+      const reply = await call("/api/chat", signal, request, {
+        about: messages.length > 1 ? "several emails" : "one email",
+      });
       return readAnswer(reply?.message?.content ?? "", messages.length);
     },
   };
