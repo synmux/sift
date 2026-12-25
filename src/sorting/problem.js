@@ -42,8 +42,12 @@ const messages = {
 
 /** @typedef {keyof typeof messages} SortingProblem */
 
+/** Problems that are Sift's own fault, not that of what it was asked. */
+const ownFaults = new Set(["not_saved", "unexpected"]);
+
 /** @param {SortingProblem} code */
-export const sortingError = (code) => statusError(messages[code], 400, code);
+export const sortingError = (code) =>
+  statusError(messages[code], ownFaults.has(code) ? 500 : 400, code);
 
 /** @param {{ code?: string }} error */
 export const isSortingError = (error) =>

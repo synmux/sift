@@ -39,6 +39,21 @@ test("a damaged preferences file reads sorting as null and keeps working", async
   }
 });
 
+test("JSON that is not an object counts as damage", async (context) => {
+  for (const contents of ["null", "[]", "3", '"text"']) {
+    const { directory, open } = await installation(context);
+    for (const name of ["preferences", "secrets"])
+      await writeFile(join(directory, `${name}.json`), contents);
+    const stores = open();
+    assert.equal(stores.section("sorting").read(), null, contents);
+    assert.equal(stores.slot("google").read(), "", contents);
+    stores.section("theme").write("light");
+    stores.slot("google").write("x");
+    assert.equal(open().section("theme").read(), "light", contents);
+    assert.equal(open().slot("google").read(), "x", contents);
+  }
+});
+
 test("a byte order mark is not damage", async (context) => {
   const { directory, open } = await installation(context);
   await writeFile(

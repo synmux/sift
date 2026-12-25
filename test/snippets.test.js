@@ -103,12 +103,24 @@ test("the sender is the address that mail came from, whatever their name says", 
     ['"a<b"@news.example (Ada)', '"a<b"@news.example', '"a<b"@news.example'],
     ['Ada <"a>b"@news.example>', '"a>b"@news.example', "Ada"],
     ['Ada <"a\\">b"@news.example>', '"a\\">b"@news.example', "Ada"],
+    // Comments can go inside the brackets as well.
+    ["Ada <ada@news.example (work)>", "ada@news.example", "Ada"],
+    ["Ada <(a (b) \\) >) ada@news.example>", "ada@news.example", "Ada"],
+    ['Ada <"a(b"@news.example>', '"a(b"@news.example', "Ada"],
+    // Taking a comment out leaves its spaces, which mean nothing there.
+    ["Ada <ada (work) @news.example>", "ada@news.example", "Ada"],
+    ["Ada <ada @ news (work) . example>", "ada@news.example", "Ada"],
+    ["ada (work) @news.example", "ada@news.example", "ada@news.example"],
+    ['Ada <"a . @ b" (work) @news.example>', '"a . @ b"@news.example', "Ada"],
     // None of these is valid, but all of them turn up in real mail.
     ['"Ada <ada@news.example>"', "ada@news.example", "Ada"],
     ["Sad news :( <ada@news.example>", "ada@news.example", "Sad news :("],
     ["Ada@Home :( <ada@news.example>", "ada@news.example", "Ada@Home :("],
     ['Ada <"ada@news.example>', '"ada@news.example', "Ada"],
     ['"Ada <ada@news.example>', "ada@news.example", "Ada"],
+    ["Ada <ada@news.example (work>", "ada@news.example", "Ada"],
+    ["Ada <(work) ada@news.example (oops>", "ada@news.example", "Ada"],
+    ["Ada <(ada@news.example>", "(ada@news.example", "Ada"],
     ["", "", ""],
   ])
     assert.deepEqual(read(value), [email, displayName], value);
@@ -124,6 +136,14 @@ test("the sender is the address that mail came from, whatever their name says", 
     "<>",
     '<">',
     '< "',
+    "<(",
+    "<()",
+    "<()>",
+    "<(>",
+    " ",
+    "@ ",
+    '@"\\"',
+    '<@"\\',
   ]) {
     const started = performance.now();
     read(hostile.repeat(100_000));

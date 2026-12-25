@@ -181,6 +181,15 @@ export async function showSortingSettings({ close, saved, failed }) {
   const chosen = () => Object.fromEntries(new FormData(form));
   /** @param {string} name */
   const isTicked = (name) => form.elements[name]?.checked ?? false;
+  /**
+   * Whether to forget a provider's key. The box counts only while it is on
+   * show: ticking it and then choosing another provider hides it.
+   *
+   * @param {keyof typeof remoteEngines} provider
+   */
+  const forgets = (provider) =>
+    chosen().provider === provider &&
+    isTicked(remoteEngines[provider].forgetField);
   /** The chosen provider if it sends mail away, or undefined. */
   const remote = () => remoteEngines[String(chosen().provider)];
   /** Whether saving would send mail away, so the user must agree first. */
@@ -221,8 +230,8 @@ export async function showSortingSettings({ close, saved, failed }) {
         // Every key is sent, even for a provider not chosen, so none is lost.
         claudeKey,
         jevKey,
-        forgetClaudeKey: isTicked("forgetClaudeKey"),
-        forgetJevKey: isTicked("forgetJevKey"),
+        forgetClaudeKey: forgets("claude"),
+        forgetJevKey: forgets("jev"),
         // The button said so, right below the explanation.
         consent: sendsMail(),
       });

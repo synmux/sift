@@ -306,11 +306,55 @@ suite("sorting", () => {
         }),
       });
       const { signal } = new AbortController();
-      await call("/v1/systemone", signal, {}, { oneEmail: true }).catch(
+      await call("/v1/systemone", signal, {}, { about: "one email" }).catch(
         () => {},
       );
       assert.equal(cancelled, true, String(status));
     }
+  });
+
+  test("a batch too long for Ollama is asked about one email at a time", async (context) => {
+    const { models, start, settle } = await install(context);
+    const sorter = await start({ use: useOllama });
+    let refusals = 0;
+    // The first ten emails are too long together, but not apart.
+    models.chatStatusOf = (emails) =>
+      emails.length > 1 && refusals++ === 0 ? 400 : 200;
+    models.answer = (emails) =>
+      JSON.stringify(
+        Object.fromEntries(emails.map(({ number }) => [number, "bulk"])),
+      );
+    const state = await settle(sorter);
+    assert.equal(state.problem, null);
+    assert.equal(Object.keys(state.categories).length, 40);
+    // Four batches, and the first again as ten.
+    assert.equal(models.prompts.length, 14);
+  });
+
+  test("an Ollama that refuses everything is reported, not asked for ever", async (context) => {
+    const { models, start, settle } = await install(context);
+    const sorter = await start({ use: useOllama });
+    models.chatStatusOf = () => 400;
+    assert.equal((await settle(sorter)).problem?.code, "answers_unusable");
+    // Two batches, and five emails alone from each.
+    assert.equal(models.prompts.length, 12);
+  });
+
+  test("an email too long for Ollama even alone does not stop the rest", async (context) => {
+    const { models, messages, start, settle } = await install(context);
+    const sorter = await start({ use: useOllama });
+    const tooLong = normalize(messages[2]);
+    models.chatStatusOf = (emails) =>
+      emails.some(({ subject }) => subject === tooLong.subject) ? 413 : 200;
+    models.answer = (emails) =>
+      JSON.stringify(
+        Object.fromEntries(emails.map(({ number }) => [number, "bulk"])),
+      );
+    const state = await settle(sorter);
+    assert.equal(state.problem, null);
+    assert.equal(state.sorted, 40);
+    assert.equal(state.failed, 1);
+    assert.equal(state.categories[tooLong.id], undefined);
   });
 
   test("an email the decision model can't answer is asked about once, and blocks nothing", async (context) => {
@@ -920,6 +964,7 @@ suite("sorting", () => {
     });
     await assert.rejects(sorter.configure(useClaude, account), (error) => {
       assert.equal(error.code, "not_saved");
+      assert.equal(error.status, 500, "the fault is not the user's");
       assert.ok(!error.message.includes(directory));
       return true;
     });

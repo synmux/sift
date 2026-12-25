@@ -301,8 +301,11 @@ export function createActions({ mailbox, publicFetcher }) {
       star: [["STARRED"], []],
       label: [[], []],
     }[action];
-    if (action === "label") add.push(await resolveLabel(data));
-    return relabel({ action, before, add, remove });
+    if (action !== "label") return relabel({ action, before, add, remove });
+    const labelId = await resolveLabel(data);
+    const result = await relabel({ action, before, add: [labelId], remove });
+    // The page may not know a label that this created.
+    return { ...result, labelId };
   }
 
   return {
