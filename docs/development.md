@@ -6,13 +6,13 @@ The [README](../README.md#develop) lists the commands. This page covers what the
 
 Sift reads these from the environment. It doesn't load a `.env` file. If you use mise, `mise.toml` sets the first three for you.
 
-| Variable         | Used by            | Without it  | With mise   | What it does                                                                                       |
-| ---------------- | ------------------ | ----------- | ----------- | -------------------------------------------------------------------------------------------------- |
-| `SIFT_LOG_LEVEL` | App and `pnpm dev` | `info`      | `debug`     | Sets the least serious level to log: `trace`, `debug`, `info`, `warning`, `error`, or `fatal`.     |
-| `HOST`           | `pnpm dev`         | `127.0.0.1` | `localhost` | Sets the address to listen on.                                                                     |
-| `PORT`           | `pnpm dev`         | `8080`      | `8000`      | Sets the port to listen on.                                                                        |
-| `NO_COLOR`       | App and `pnpm dev` | Unset       | Unset       | Any value turns off colour in the terminal.                                                        |
-| `CI`             | Tests on Linux     | Unset       | Unset       | Any value turns off Chromium's sandbox in `pnpm e2e` and `pnpm smoke`. Running as root needs this. |
+| Variable         | Used by            | Without it  | With mise   | What it does                                                                                                        |
+| ---------------- | ------------------ | ----------- | ----------- | ------------------------------------------------------------------------------------------------------------------- |
+| `SIFT_LOG_LEVEL` | App and `pnpm dev` | `info`      | `debug`     | Sets the least serious level to log: `trace`, `debug`, `info`, `warning`, `error`, or `fatal`.                      |
+| `HOST`           | `pnpm dev`         | `127.0.0.1` | `localhost` | Sets the address to listen on.                                                                                      |
+| `PORT`           | `pnpm dev`         | `8080`      | `8000`      | Sets the port to listen on.                                                                                         |
+| `NO_COLOR`       | App and `pnpm dev` | Unset       | Unset       | Any value that isn't empty turns off colour in the terminal.                                                        |
+| `CI`             | Tests on Linux     | Unset       | Unset       | Any value that isn't empty turns off Chromium's sandbox in `pnpm e2e` and `pnpm smoke`. Running as root needs this. |
 
 A log level that Sift doesn't know stops it at startup.
 
@@ -56,19 +56,19 @@ One sign-in test needs a secret service, so it never runs on Linux.
 
 ## Checks on GitHub
 
-| Workflow               | Runs on                                           | What it does                                                                 |
-| ---------------------- | ------------------------------------------------- | ---------------------------------------------------------------------------- |
-| **CI**                 | Pull requests and pushes to `main`                | Checks formatting and types, runs every test, then packages and starts Sift. |
-| **devskim**            | Pull requests and pushes to `main`                | Scans the code for security problems.                                        |
-| **Release**            | Tags that start with `v`                          | Builds a draft release. See [releasing.md](releasing.md).                    |
-| **Claude Code Review** | Pull requests from this repository's own branches | Reviews the change.                                                          |
-| **Claude Code**        | `@claude` from the owner or a collaborator        | Answers in the issue or pull request.                                        |
+| Workflow               | Runs on                                                                           | What it does                                                                 |
+| ---------------------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| **CI**                 | Pull requests and pushes to `main`                                                | Checks formatting and types, runs every test, then packages and starts Sift. |
+| **devskim**            | Pull requests and pushes to `main`                                                | Scans the code for security problems.                                        |
+| **Release**            | Tags that start with `v`                                                          | Builds a draft release. See [releasing.md](releasing.md).                    |
+| **Claude Code Review** | Pull requests by the owner or a collaborator, from this repository's own branches | Reviews the change.                                                          |
+| **Claude Code**        | `@claude` from the owner or a collaborator                                        | Answers in the issue or pull request.                                        |
 
 CI runs on macOS, Windows, and Linux. `pnpm check` checks only types, and CI also fails on formatting, so run `pnpm format` before you push.
 
 ## API routes
 
-The page reaches Sift through these routes, at `app://sift/` in the app and over HTTP in the development server. Requests and answers are JSON. An error has an `error` message, and a `code` if the page needs to recognise it.
+The page reaches Sift through these routes, at `app://sift/` in the app and over HTTP in the development server. Requests and answers are JSON. An error has an `error` message, and a `code` if the page needs to recognise it. `mustShow` marks a message that the user has to see, even if the page leaves the inbox.
 
 | Route                         | What it does                                                                                                                     |
 | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
@@ -82,7 +82,7 @@ The page reaches Sift through these routes, at `app://sift/` in the app and over
 | `GET /api/message/{id}`       | Returns the text of one message.                                                                                                 |
 | `GET /api/labels`             | Lists the user's own labels.                                                                                                     |
 | `POST /api/action`            | Applies `done`, `read`, `star`, `label`, or `unsubscribe` to the messages in `ids`. `label` needs a `labelId` or `labelName`.    |
-| `POST /api/undo`              | Reverses the last action.                                                                                                        |
+| `POST /api/undo`              | Reverses the label changes of the latest action that hasn't been undone. It can't take back an unsubscribe request.              |
 | `GET /api/categories`         | Sorts what has loaded, and reports so far. `?retry=1` tries again after a problem. `?retry=failed` also retries failed messages. |
 | `GET /api/sorting`            | Returns the sorting settings. It never returns an API key, only whether one is saved.                                            |
 | `POST /api/sorting`           | Saves the sorting settings. Claude and Jev need `consent` each time.                                                             |
