@@ -10,7 +10,7 @@ When you sign in, you give Sift permission to read, label, archive, and send mai
 
 Sift uses that permission for these purposes:
 
-- To list your unread inbox messages, with their senders, subjects, dates, labels, previews, and unsubscribe addresses.
+- To list your unread inbox messages, with their senders, subjects, dates, labels, previews, and unsubscribe addresses. For GitHub notifications, Sift also reads why GitHub sent each one, and the GitHub account names of you and of whoever caused it.
 - To show the text of a message when you open it.
 - To archive, star, label, or mark messages as read when you say so.
 - To sort your unread messages into categories, if you turn that on.
@@ -18,23 +18,25 @@ Sift uses that permission for these purposes:
 
 ## Where your data goes
 
-| Destination                   | What Sift sends                                                                                                                                                   |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Google                        | Requests to read and change your mail, and your sign-in.                                                                                                          |
-| A sender you unsubscribe from | The unsubscribe request that the sender's own message asks for. It can identify you to them.                                                                      |
-| Anthropic                     | The sender, subject, preview, and mailing-list flag of each unread message, plus your sorting preferences, if you choose Claude.                                  |
-| TypeSafe AI, Inc.             | The same details and preferences, if you choose Jev.                                                                                                              |
-| GitHub                        | From an installed Sift, a request for the latest version at each start and then once a day, and the download if there is one. It contains nothing from your mail. |
+| Destination                   | What Sift sends                                                                                                                                                     |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Google                        | Requests to read and change your mail, and your sign-in.                                                                                                            |
+| A sender you unsubscribe from | The unsubscribe request that the sender's own message asks for. It can identify you to them.                                                                        |
+| Anthropic                     | The sender, subject, preview, and mailing-list flag of each unread message, the GitHub details described below, and your sorting preferences, if you choose Claude. |
+| TypeSafe AI, Inc.             | The same details and preferences, if you choose Jev.                                                                                                                |
+| GitHub                        | From an installed Sift, a request for the latest version at each start and then once a day, and the download if there is one. It contains nothing from your mail.   |
 
 ## How Sift sorts your mail
 
 Once you choose an engine, Sift gives its model the sender, subject, and preview of each unread message, and whether it came from a mailing list. The model answers with a category. Sift never gives it the full text. If you write sorting preferences, Sift sends them to the engine you choose, along with those details.
 
+For a GitHub notification, Sift also gives the model the reason GitHub gives for sending it, such as `review_requested`, and whether you, another person, or a bot caused it. It doesn't pass on the account names in the headers that it reads this from. If you have no sorting preferences, Sift sorts notifications of your own GitHub activity by itself, and gives those to no model.
+
 - **Ollama, if you choose it.** A language model or a decision model runs on your computer, and your mail and preferences stay there. Sift refuses Ollama models that run in the cloud. Without Ollama, this choice sorts nothing.
 - **Claude, if you choose it.** Sift sends the details to Anthropic with your own API key. [Anthropic's commercial terms](https://www.anthropic.com/legal/commercial-terms) and [privacy policy](https://www.anthropic.com/legal/privacy) cover what Anthropic does with them.
-- **Jev, if you choose it.** TypeSafe AI, Inc. receives the sender, subject, preview, and mailing-list flag of each unread message in the account you agreed to, plus your sorting preferences, under your own API key. TypeSafe doesn't use them to train models without consent. It states no fixed retention period and keeps data "as long as reasonably necessary". It may review content that its tools flag for abuse. It may also derive logs and statistics from your content. If you hold the key as an individual, TypeSafe's privacy policy makes TypeSafe the controller of that data. It offers zero retention to enterprise customers on request. `api.typesafe.ai` may process requests in different regions, and TypeSafe's services are "primarily hosted in the United States". See [TypeSafe's privacy policy](https://typesafe.ai/legal/privacy-policy) and [data processing addendum](https://typesafe.ai/legal/data-processing).
+- **Jev, if you choose it.** TypeSafe AI, Inc. receives the sender, subject, preview, and mailing-list flag of each unread message in the account you agreed to, the GitHub details above, and your sorting preferences, under your own API key. TypeSafe doesn't use them to train models without consent. It states no fixed retention period and keeps data "as long as reasonably necessary". It may review content that its tools flag for abuse. It may also derive logs and statistics from your content. If you hold the key as an individual, TypeSafe's privacy policy makes TypeSafe the controller of that data. It offers zero retention to enterprise customers on request. `api.typesafe.ai` may process requests in different regions, and TypeSafe's services are "primarily hosted in the United States". See [TypeSafe's privacy policy](https://typesafe.ai/legal/privacy-policy) and [data processing addendum](https://typesafe.ai/legal/data-processing).
 
-Before Sift sends mail to Claude or Jev, it asks for your agreement. You agree separately for each of them and for each Gmail account.
+Before Sift sends mail to Claude or Jev, it asks for your agreement. You agree separately for each of them and for each Gmail account. If a new version of Sift would send them more, it asks you again.
 
 To change the engine or model, select **AI settings** at the top of the window. To turn sorting off, choose **Off** there.
 

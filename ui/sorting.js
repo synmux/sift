@@ -114,6 +114,16 @@ const remoteEngines = {
 };
 
 /**
+ * What the user agrees to send. When it grows, raise `disclosure` in
+ * `src/sorting/sorter.js`, so that Sift asks everyone again.
+ *
+ * @param {string} company Who gets the mail.
+ * @param {string} engine
+ */
+const disclosureTo = (company, engine) =>
+  `<p data-disclosure><strong>Sift will send ${company} the sender, subject and preview of each unread message in this account</strong>, so that ${engine} can choose its category. It also says whether the message came from a mailing list. For a GitHub notification, it adds the reason GitHub gives for sending it, and whether you, another person or a bot caused it. It sends your sorting preferences too, and nothing else from your mail.</p>`;
+
+/**
  * Fill the dialog with the sorting settings.
  *
  * @param {object} handlers
@@ -166,13 +176,13 @@ export async function showSortingSettings({ close, saved, failed }) {
       <label>API key <input name="claudeKey" type="password" placeholder="${settings.hasClaudeKey ? "Saved. Type to replace it" : "sk-ant-…"}" autocomplete="off"></label>
       ${settings.hasClaudeKey ? '<label class="choice"><input type="checkbox" name="forgetClaudeKey"> Forget the saved key, and stop using Claude</label>' : ""}
       <p><a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">Create a key ↗</a> Claude charges your API account for each use. Subscriptions can’t be used here, but some include API credit.${keptUntilQuit}</p>
-      <p data-disclosure><strong>Sift will send Anthropic the sender, subject and preview of each unread message in this account</strong>, so that Claude can choose its category. It also says whether the message came from a mailing list. It sends your sorting preferences too, and nothing else from your mail.</p>
+      ${disclosureTo("Anthropic", "Claude")}
     </div>
     <div data-provider="jev">
       <label>Jev API key <input name="jevKey" type="password" placeholder="${settings.hasJevKey ? "Saved. Type to replace it" : ""}" autocomplete="off"></label>
       ${settings.hasJevKey ? '<label class="choice"><input type="checkbox" name="forgetJevKey"> Forget the saved key, and stop using Jev</label>' : ""}
       <p><a href="https://console.typesafe.ai/keys" target="_blank" rel="noopener">Create a key ↗</a> TypeSafe charges your API account for each use.${keptUntilQuit}</p>
-      <p data-disclosure><strong>Sift will send TypeSafe the sender, subject and preview of each unread message in this account</strong>, so that Jev can choose its category. It also says whether the message came from a mailing list. It sends your sorting preferences too, and nothing else from your mail.</p>
+      ${disclosureTo("TypeSafe", "Jev")}
     </div>
     <p id="sortingError" role="alert" hidden></p>
     <button class="primary" id="saveSorting"></button>

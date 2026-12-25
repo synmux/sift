@@ -22,6 +22,7 @@ export const categories = /** @type {Category[]} */ (Object.keys(descriptions));
 export const guidance = [
   'If two fit, choose the one nearer the top, but only use "important" when the reader would regret missing the email.',
   'Senders often claim urgency to sell something: that is "bulk".',
+  `An email with a "github" field is an automatic update from GitHub, so it is never "personal", even when the sender has a person's name. Its "actor" is who did what it reports: the reader, another person, or a bot. Its "reasons" say why the reader follows the thread. GitHub repeats them on every later email, so judge what this one asks from its subject and preview. It is "important" only if a person asks the reader for something, if a person reports a bug in the reader's own project, or if it is about security or billing. Otherwise it is "notification".`,
 ];
 
 const builtIn = `Sort each email into exactly one category:
@@ -68,6 +69,18 @@ export function answerSchema(count) {
   };
 }
 
+/**
+ * The category of an email that needs no model, or null for one that does.
+ *
+ * Only what the reader did on GitHub is this certain. The reasons that GitHub
+ * gives are not, as it repeats them on every later email about a thread.
+ *
+ * @param {import("../core/mail.js").Message} message
+ * @returns {Category | null}
+ */
+export const knownCategory = ({ github }) =>
+  github?.actor === "reader" ? "notification" : null;
+
 /** Shorten text without leaving half a character at the end. */
 const clip = (text, length) => text.slice(0, length).toWellFormed();
 
@@ -82,6 +95,7 @@ export const describeEmail = ({
   subject,
   snippet,
   unsubscribe,
+  github,
 }) => ({
   from: clip(`${displayName} <${email}>`, 200),
   subject: clip(subject, 300),
@@ -89,6 +103,7 @@ export const describeEmail = ({
   mailingList: Boolean(
     unsubscribe.hasOneClick || unsubscribe.mailto || unsubscribe.http,
   ),
+  ...(github && { github }),
 });
 
 /**

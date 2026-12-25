@@ -17,6 +17,9 @@ const summaryQuery = new URLSearchParams([
     "Date",
     "List-Unsubscribe",
     "List-Unsubscribe-Post",
+    "X-GitHub-Reason",
+    "X-GitHub-Recipient",
+    "X-GitHub-Sender",
   ].map((name) => ["metadataHeaders", name]),
 ]);
 

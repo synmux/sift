@@ -273,7 +273,7 @@ suite("categories", { concurrency: 3 }, () => {
       .waitFor();
     assert.match(
       await page.locator("[data-disclosure]:visible").innerText(),
-      /sorting preferences/,
+      /GitHub notification.*sorting preferences/,
     );
     assert.deepEqual(await prompts(), []);
     await page.getByLabel("API key", { exact: true }).fill("sk-ant-test");
@@ -332,7 +332,7 @@ suite("categories", { concurrency: 3 }, () => {
       .waitFor();
     assert.match(
       await page.locator("[data-disclosure]:visible").innerText(),
-      /sorting preferences/,
+      /GitHub notification.*sorting preferences/,
     );
     assert.deepEqual(await prompts(), []);
     await page.getByLabel("Jev API key").fill("jev-test");
