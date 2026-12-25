@@ -68,8 +68,10 @@ export async function turnOnSorting(page) {
  * network or the user's browser.
  *
  * @param {import("node:test").TestContext} context
+ * @param {object} [options]
+ * @param {string} [options.executablePath] An Electron other than the usual.
  */
-export async function launch(context) {
+export async function launch(context, { executablePath } = {}) {
   const profile = await realpath(await mkdtemp(join(tmpdir(), "sift-e2e-")));
   /** Errors the page has reported so far. */
   const faults = [];
@@ -78,6 +80,7 @@ export async function launch(context) {
   /** @param {string[]} [grants] Refresh tokens Google still honours. */
   async function start(grants = []) {
     app = await electron.launch({
+      executablePath,
       args: [
         "--require",
         join(import.meta.dirname, "fake-google-preload.cjs"),
@@ -117,7 +120,10 @@ export async function launch(context) {
 
   const page = await start();
   return {
-    app,
+    /** The app that is running now, which a restart replaces. */
+    get app() {
+      return app;
+    },
     page,
     profile,
     faults,

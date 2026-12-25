@@ -1,12 +1,12 @@
-import { app, BrowserWindow, session, shell } from "electron";
+import { app, BrowserWindow, nativeTheme, session, shell } from "electron";
 import { isExternalLink } from "../core/external-links.js";
 import { log } from "../core/loggers.js";
 import { hostOf } from "../core/logging.js";
 import { createReloadLimit } from "../core/reload-limit.js";
 
 export const pageUrl = "app://sift/";
-/** The dark theme's background, so the window never flashes white. */
-const backgroundColor = "#1e1e2e";
+/** Each theme's `--bg`, so the window never flashes another colour. */
+const backgroundColors = { dark: "#1e1e2e", light: "#fcfcfc" };
 /** How long the page may take before an empty window is better than none. */
 const slowStartMs = 1000;
 
@@ -48,7 +48,41 @@ export function restrictWebContents() {
 }
 
 /**
- * Open Sift's window.
+ * Match what the system draws, such as the title bar and dialogs, to Sift's
+ * theme. Windows that open later match it too.
+ *
+ * @param {import("../core/preferences.js").Theme} theme
+ */
+export function matchTheme(theme) {
+  nativeTheme.themeSource = theme;
+  for (const window of BrowserWindow.getAllWindows())
+    window.setBackgroundColor(backgroundColors[theme]);
+}
+
+/**
+ * Press a button on the page, if it is on show and no dialog is in the way. A
+ * page that has only just opened is given time to choose its screen.
+ *
+ * @param {BrowserWindow} window
+ * @param {string} id
+ */
+export async function pressButton(window, id) {
+  try {
+    // Ends in nothing, as Sift takes no answers from the page.
+    await window.webContents.executeJavaScript(`(async () => {
+      for (let wait = 0; wait < 100 && !document.body.dataset.screen; wait++)
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      const button = document.getElementById(${JSON.stringify(id)});
+      const isCovered = document.querySelector("dialog[open]") !== null;
+      if (button?.checkVisibility() && !isCovered) button.click();
+    })()`);
+  } catch (error) {
+    log.app.error("Could not press a button on the page: {error}", { error });
+  }
+}
+
+/**
+ * Open Sift's window, where the user last left it.
  *
  * @param {object} options
  * @param {boolean} [options.hidden]
@@ -58,12 +92,16 @@ export function restrictWebContents() {
  */
 export function createWindow({ hidden = false, onFailed }) {
   const window = new BrowserWindow({
+    // Electron keeps the window's place under this name.
+    name: "main",
+    windowStatePersistence: true,
     width: 1240,
     height: 820,
     minWidth: 480,
     minHeight: 400,
     show: false,
-    backgroundColor,
+    backgroundColor:
+      backgroundColors[nativeTheme.shouldUseDarkColors ? "dark" : "light"],
     webPreferences: {
       sandbox: true,
       contextIsolation: true,

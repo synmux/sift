@@ -51,7 +51,7 @@ An action applies to the senders you selected. With no selection, it applies to 
 | `r`                  | Refresh                                  |
 | `/`                  | Filter senders and subjects              |
 | `c` / `C`            | Show the next or previous category       |
-| `,`                  | Open AI settings                         |
+| `,`, `⌘,` / `Ctrl+,` | Open AI settings                         |
 | `g`                  | Open the message in Gmail                |
 | `t`                  | Switch between the light and dark themes |
 | `?`                  | Show these shortcuts                     |
@@ -180,6 +180,8 @@ pnpm start
 | `pnpm e2e`      | Drives the app, out of sight, against a fake Google.                    |
 | `pnpm run pack` | Packages an unsigned app for your computer in `dist`.                   |
 | `pnpm smoke`    | Starts the packaged app and checks that it loads.                       |
+
+On macOS, `pnpm start` runs a copy of Electron that has Sift's name and icon. It makes one in `node_modules/.cache/sift` when you first run it, and another after an Electron update. You can delete old copies whenever Sift isn't running.
 
 `SIFT_LOG_LEVEL` sets how much Sift logs: `trace`, `debug`, `info`, `warning`, `error`, or `fatal`.
 
