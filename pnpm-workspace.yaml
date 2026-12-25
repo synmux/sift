@@ -1,11 +1,6 @@
 permissions:
   "@logtape/logtape":
     skills: true
-skills:
-  dirs:
-    - .agents/skills
-    - .claude/skills
-    - .github/skills
 allowBuilds:
   # Only builds Squirrel installers, which Sift does not use.
   electron-winstaller: false

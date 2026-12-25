@@ -183,7 +183,7 @@ Builds from before 24 December 2026 used files called `credentials`, `claude-key
 
 ## Develop
 
-You need Node 24 and pnpm. If you use [mise](https://mise.jdx.dev), run `mise install` to get both.
+You need Node 26 and pnpm. If you use [mise](https://mise.jdx.dev), run `mise install` to get both.
 
 ```sh
 pnpm install
