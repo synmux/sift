@@ -22,7 +22,7 @@ A log level that Sift doesn't know stops it at startup.
 
 To work in a profile of its own, name a folder:
 
-```fish
+```sh
 pnpm start --user-data-dir=/tmp/sift-dev
 ```
 
@@ -42,14 +42,14 @@ Keep `HOST` on this computer, as it is by default. The server has no sign-in. If
 
 `pnpm e2e` and `pnpm smoke` open the real app, so they need a display. On a machine without one, use a virtual one:
 
-```fish
+```sh
 xvfb-run --auto-servernum pnpm e2e
 ```
 
 In a container that runs as root, set `CI` as well:
 
-```fish
-env CI=1 xvfb-run --auto-servernum pnpm e2e
+```sh
+CI=1 xvfb-run --auto-servernum pnpm e2e
 ```
 
 One sign-in test needs a secret service, so it never runs on Linux.

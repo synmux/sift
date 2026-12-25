@@ -32,7 +32,7 @@ These builds aren't signed by a known developer, so macOS and Windows warn you a
 
 Or remove the mark that macOS puts on downloads, which skips that check:
 
-```fish
+```sh
 xattr -dr com.apple.quarantine /Applications/Sift.app
 ```
 
@@ -44,14 +44,14 @@ Run the installer. If SmartScreen stops it, select **More info**, then **Run any
 
 Browsers don't keep the permission to run a file, so add it. For Intel and AMD:
 
-```fish
+```sh
 chmod +x Sift-*-linux-x86_64.AppImage
 ./Sift-*-linux-x86_64.AppImage
 ```
 
 For ARM:
 
-```fish
+```sh
 chmod +x Sift-*-linux-arm64.AppImage
 ./Sift-*-linux-arm64.AppImage
 ```
