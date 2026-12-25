@@ -88,6 +88,15 @@ Select **AI settings** or press `,` to choose an engine, or **Off** to turn sort
 
 A language model reads a batch of emails and writes back a category for each. A decision model is built to choose from a fixed list, and Sift asks it about one email at a time.
 
+### GitHub notifications
+
+GitHub puts a person's name on its notifications, even the ones about what you did yourself, so they can look like personal mail. Sift reads what GitHub says about each one, and sorts them like this:
+
+- **Your own activity**, such as your comments and pushes, is always `notification`. Sift needs no model to see that, so it costs nothing and sends nothing. Reports on workflow runs go to the model, even for runs that you started, because the news is how they went.
+- **Everything else** goes to the model, with the reason GitHub gives for sending it, whether a person or a bot caused it, and whether the project is in your own account. Sift tells the model that it is `important` only if a person asks you for something, a person reports a bug in your own project, or it is about security or billing. A project in an organisation doesn't count as your own.
+
+Sorting preferences override both. If you have any, the model sorts your own activity too, because your rules might be about it.
+
 ### Ollama
 
 The default language model is `gemma4:e4b-it-qat`, at about 6 GB:
@@ -106,7 +115,7 @@ For either engine, you can type the name of another model that you have download
 
 ### Claude and Jev
 
-These two send part of each unread message to another company, so Sift asks you to agree first. Your agreement covers one engine and one Gmail account, and Sift asks again whenever you save the settings.
+These two send part of each unread message to another company, so Sift asks you to agree first. Your agreement covers one engine and one Gmail account, and Sift asks again whenever you save the settings, or when a new version would send more.
 
 - **Claude** lets you choose Haiku, Sonnet, or Opus, and starts with Haiku. It needs an [Anthropic API key](https://platform.claude.com/settings/keys), and Anthropic charges you for each use. Anthropic doesn't let apps like Sift use a Claude subscription directly. Some subscriptions include monthly API credit, which works with a key.
 - **Jev** needs a [TypeSafe API key](https://console.typesafe.ai/keys), and TypeSafe charges you for each use. In December 2026 it listed Jev at $0.042 for each million input tokens, with output free. Check [TypeSafe's prices](https://typesafe.ai/pricing) before you rely on that. Sift always uses the model `jev-1.16.0`.
@@ -124,7 +133,7 @@ Every engine gets your rules. A model can still get one wrong, so check a catego
 
 ## Privacy
 
-Your mail goes between Google and your computer. If you choose to sort it with Claude or Jev, Sift also sends the sender, subject, and preview of each unread message to Anthropic or TypeSafe. Your sorting preferences go too. Sift keeps your mail in memory and discards it when you quit. For details, see [PRIVACY.md](PRIVACY.md).
+Your mail goes between Google and your computer. If you choose to sort it with Claude or Jev, Sift also sends the sender, subject, and preview of each unread message to Anthropic or TypeSafe, with a few details about GitHub notifications. Your sorting preferences go too. Sift keeps your mail in memory and discards it when you quit. For details, see [PRIVACY.md](PRIVACY.md).
 
 ## Where Sift keeps its files
 

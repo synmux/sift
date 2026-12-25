@@ -38,6 +38,16 @@ Sorting works there, with real engines. If you choose Claude or Jev, Sift sends 
 
 Keep `HOST` on this computer, as it is by default. The server has no sign-in. If you listen on `0.0.0.0` or a network address, anyone who can reach it can use its API, change its settings, and sort with your Claude or Jev key at your expense.
 
+## Score a sorting engine
+
+Unit tests use fake models, so they can't tell you whether a change to the guidance in `categories.js` helps. This sorts an invented inbox, mostly of GitHub notifications, with a real engine, and says which it got wrong:
+
+```sh
+node scripts/score-sorting.js ollamaChat --runs 3
+```
+
+The engines are `ollamaChat`, `ollamaDecision`, `claude`, and `jev`. Claude needs `ANTHROPIC_API_KEY` in the environment, and Jev needs `TYPESAFE_API_KEY`. Both charge for each run, and the script reports the tokens they used. `--model` and `--preferences` work as they do in **AI settings**. Run it before and after your change, several times each, as models don't always answer the same way.
+
 ## Tests on Linux
 
 `pnpm e2e` and `pnpm smoke` open the real app, so they need a display. On a machine without one, use a virtual one:

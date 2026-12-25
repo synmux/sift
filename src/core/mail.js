@@ -19,6 +19,17 @@ import { isExternalLink } from "./external-links.js";
  */
 
 /**
+ * @typedef {object} GitHubNotice What GitHub says about a notification.
+ * @property {string[]} reasons Why the reader gets mail about this thread, such
+ *   as `review_requested`. Most are repeated on every later email about it, so
+ *   they don't say what this one asks for.
+ * @property {"reader" | "person" | "bot" | null} actor Who did what the email
+ *   reports, or null if GitHub doesn't say.
+ * @property {boolean} ownProject Whether the repository is in the reader's own
+ *   account. One in an organisation isn't, whatever they do there.
+ */
+
+/**
  * @typedef {object} Message
  * @property {string} id
  * @property {string} threadId
@@ -29,6 +40,8 @@ import { isExternalLink } from "./external-links.js";
  * @property {string} email
  * @property {string} displayName
  * @property {UnsubscribeOptions} unsubscribe
+ * @property {GitHubNotice | null} github Null unless GitHub sent it as a
+ *   notification.
  */
 
 /**
@@ -209,8 +222,58 @@ function readSender(from) {
   };
 }
 
+const githubSender = "notifications@github.com";
+/** Accounts that act by themselves, though they aren't named `…[bot]`. */
+const githubBots = ["github", "copilot"];
+
 /**
- * Reduce a Gmail message to what the page shows.
+ * Read the headers that GitHub adds to its notifications. It puts the name of
+ * whoever acted on each one, so the sender alone makes them look personal.
+ *
+ * GitHub documents the reasons, but not these headers. Without them, this says
+ * only that GitHub sent the email.
+ *
+ * @param {Pick<RawMessage, "payload">} message
+ * @param {string} email The sender's address, in lower case.
+ * @returns {GitHubNotice | null}
+ */
+function readGitHubNotice(message, email) {
+  // Anyone can add the headers, or forge this address. GitHub asks mail services
+  // to treat forgeries as spam, and Sift loads only the inbox. One that got
+  // through could gain only a wrong category.
+  if (email !== githubSender) return null;
+  const login = (name) => header(message, name).trim().toLowerCase();
+  const reasons = header(message, "X-GitHub-Reason")
+    .split(";")
+    .map((reason) => reason.trim())
+    .filter((reason) => /^[a-z_]{1,40}$/.test(reason))
+    .slice(0, 20);
+  const actor = login("X-GitHub-Sender");
+  const isBot =
+    actor.endsWith("[bot]") ||
+    githubBots.includes(actor) ||
+    // The reader set off the run, but the news is how it went.
+    reasons.includes("ci_activity");
+  const reader = login("X-GitHub-Recipient");
+  // GitHub starts the subject with the repository, before any text of others.
+  const owner = /^(?:re: *)?\[([\w-]+)\/[\w.-]+\]/i.exec(
+    header(message, "Subject"),
+  )?.[1];
+  return {
+    reasons,
+    actor: !actor
+      ? null
+      : isBot
+        ? "bot"
+        : actor === reader
+          ? "reader"
+          : "person",
+    ownProject: Boolean(reader) && owner?.toLowerCase() === reader,
+  };
+}
+
+/**
+ * Reduce a Gmail message to what the page shows and sorting needs.
  *
  * @param {Pick<RawMessage, "id" | "threadId"> & Partial<RawMessage>} message
  * @returns {Message}
@@ -236,6 +299,7 @@ export function normalize(message) {
         addresses.find((address) => address.startsWith("mailto:")) || null,
       http: addresses.find((address) => /^https?:\/\//.test(address)) || null,
     },
+    github: readGitHubNotice(message, email),
   };
 }
 

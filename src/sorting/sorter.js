@@ -1,6 +1,7 @@
 import { countOf } from "../core/logging.js";
 import { log } from "../core/loggers.js";
 import { normalize } from "../core/mail.js";
+import { knownCategory } from "./categories.js";
 import { jevModel } from "./jev.js";
 import { isSortingError, sortingError } from "./problem.js";
 import { defaultSettings, parseSettings } from "./settings.js";
@@ -47,9 +48,16 @@ import { defaultSettings, parseSettings } from "./settings.js";
  *   agreement names an account.
  * @property {string} [claudeKey]
  * @property {string} [jevKey]
- * @property {{ provider: RemoteName, account: string }} [agreed] Which
- *   provider the user agreed may have whose mail.
+ * @property {{ provider: RemoteName, account: string, disclosure: number }} [agreed]
+ *   Which provider the user agreed may have whose mail, and what they were told
+ *   it would get.
  */
+
+/**
+ * The version of what the page says is sent: `#disclosure` in `ui/sorting.js`.
+ * Raise it when more is sent, as an earlier agreement doesn't cover that.
+ */
+const disclosure = 3;
 
 /**
  * @typedef {object} Remote What a provider that sends mail away needs.
@@ -117,7 +125,8 @@ const keyFor = (provider, keys) => {
 const hasAgreed = (keys, provider, account) =>
   Boolean(account) &&
   keys.agreed?.provider === provider &&
-  keys.agreed.account === account;
+  keys.agreed.account === account &&
+  keys.agreed.disclosure === disclosure;
 
 /**
  * Whether two sets of keys are the same.
@@ -129,7 +138,8 @@ const sameKeys = (first, second) =>
   first.claudeKey === second.claudeKey &&
   first.jevKey === second.jevKey &&
   first.agreed?.provider === second.agreed?.provider &&
-  first.agreed?.account === second.agreed?.account;
+  first.agreed?.account === second.agreed?.account &&
+  first.agreed?.disclosure === second.agreed?.disclosure;
 
 /**
  * Whether a key could be sent in a header. Anything else would make `fetch`
@@ -154,7 +164,11 @@ function readKeys(saved) {
     ...(isKey(jevKey) && { jevKey }),
     ...(remoteOf(agreed?.provider) &&
       typeof agreed.account === "string" && {
-        agreed: { provider: agreed.provider, account: agreed.account },
+        agreed: {
+          provider: agreed.provider,
+          account: agreed.account,
+          disclosure: agreed.disclosure,
+        },
       }),
   };
 }
@@ -211,6 +225,7 @@ export function createSorter({ settingsStore, keyStore, providers }) {
    * @property {import("../core/mail.js").RawMessage[]} messages Newest first.
    * @property {Map<string, import("./categories.js").Category | null>} results
    *   Null for a message that failed.
+   * @property {Set<string>} known Ids of messages that needed no model.
    * @property {Set<string>} refused Ids of messages that got no answer even
    *   when asked about alone.
    * @property {Set<string>} retrying Ids of failed messages that the user asked
@@ -231,6 +246,24 @@ export function createSorter({ settingsStore, keyStore, providers }) {
    */
   const isWaiting = ({ results, retrying }, id) =>
     !results.has(id) || retrying.has(id);
+
+  /**
+   * Give a category to each message that needs no model, so that it costs
+   * nothing and goes nowhere. The user's own rules may say otherwise about
+   * these, and only a model can read those.
+   *
+   * @param {Progress} progress
+   */
+  function sortKnown({ messages, results, known }) {
+    if (settings.preferences) return;
+    for (const message of messages) {
+      if (results.has(message.id)) continue;
+      const category = knownCategory(normalize(message));
+      if (!category) continue;
+      results.set(message.id, category);
+      known.add(message.id);
+    }
+  }
 
   /**
    * Ask about a batch, then again about each message left without an answer,
@@ -376,6 +409,7 @@ export function createSorter({ settingsStore, keyStore, providers }) {
       nextKeys.agreed = {
         provider: /** @type {RemoteName} */ (next.provider),
         account,
+        disclosure,
       };
     }
     return nextKeys;
@@ -414,7 +448,8 @@ export function createSorter({ settingsStore, keyStore, providers }) {
       next.preferences === settings.preferences &&
       keyFor(next.provider, nextKeys) === keyFor(settings.provider, keys) &&
       nextKeys.agreed?.provider === keys.agreed?.provider &&
-      nextKeys.agreed?.account === keys.agreed?.account;
+      nextKeys.agreed?.account === keys.agreed?.account &&
+      nextKeys.agreed?.disclosure === keys.agreed?.disclosure;
     if (!unchanged) stop();
     try {
       await saveKeys(nextKeys);
@@ -538,6 +573,7 @@ export function createSorter({ settingsStore, keyStore, providers }) {
         progress = {
           messages: [],
           results: new Map(),
+          known: new Set(),
           refused: new Set(),
           retrying: new Set(),
           running: false,
@@ -545,8 +581,9 @@ export function createSorter({ settingsStore, keyStore, providers }) {
         };
         progressByMailbox.set(mailbox, progress);
       }
-      const { results, retrying } = progress;
+      const { results, retrying, known } = progress;
       progress.messages = messages;
+      sortKnown(progress);
       if (retry || retryFailed) progress.problem = null;
       const remote = remoteOf(settings.provider);
       if (remote) {
@@ -576,12 +613,13 @@ export function createSorter({ settingsStore, keyStore, providers }) {
       ).length;
       // Too few messages to fill enough batches, but still not one answer. A
       // single message proves nothing, as the fault may be its own.
+      const asked = messages.filter(({ id }) => !known.has(id));
       if (
         !progress.running &&
         !progress.problem &&
-        messages.length > 1 &&
+        asked.length > 1 &&
         sorted === messages.length &&
-        !messages.some(({ id }) => results.get(id))
+        !asked.some(({ id }) => results.get(id))
       ) {
         const { code = "", message } = sortingError("answers_unusable");
         progress.problem = { code, message };
