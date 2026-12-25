@@ -121,6 +121,8 @@ export async function brandElectron({
   version,
   icon,
 }) {
+  await mkdir(directory, { recursive: true });
+  await removeAbandonedDrafts(directory);
   const [plist, binary, png, recipe] = await Promise.all([
     readFile(join(electronApp, "Contents", "Info.plist"), "utf8"),
     readFile(join(electronApp, "Contents", "MacOS", "Electron")),
@@ -135,8 +137,6 @@ export async function brandElectron({
   const executable = join(home, `${name}.app`, "Contents/MacOS/Electron");
   if (await exists(executable)) return executable;
 
-  await mkdir(directory, { recursive: true });
-  await removeAbandonedDrafts(directory);
   const draft = await mkdtemp(join(directory, draftPrefix));
   const contents = join(draft, `${name}.app`, "Contents");
   try {

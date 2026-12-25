@@ -170,6 +170,8 @@ suite("the development Electron's name and icon", () => {
 
   test("an interrupted copy is cleared up, but not one under way", async (context) => {
     const { options } = await setUp(context);
+    // Even a start that has nothing to copy clears up.
+    await brandElectron(options);
     const abandoned = join(options.directory, "draft-old");
     const current = join(options.directory, "draft-new");
     await mkdir(abandoned, { recursive: true });
