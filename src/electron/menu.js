@@ -2,23 +2,69 @@ import { app, Menu } from "electron";
 
 const repositoryUrl = "https://github.com/synmux/sift";
 
-/** @type {import("electron").MenuItemConstructorOptions[]} */
-const macOnlyMenus = process.platform === "darwin" ? [{ role: "appMenu" }] : [];
+const isMac = process.platform === "darwin";
+/** @type {import("electron").MenuItemConstructorOptions} */
+const separator = { type: "separator" };
 
 /**
- * Install the application menu. Copy and paste depend on it on macOS.
+ * The menus that come before Edit. Settings and Quit are in Sift's own menu on
+ * macOS, and in the File menu elsewhere.
  *
- * @param {{ openLink: (url: string) => void, openLogs: () => void }} handlers
+ * @param {import("electron").MenuItemConstructorOptions} settings
+ * @returns {import("electron").MenuItemConstructorOptions[]}
  */
-export function installMenu({ openLink, openLogs }) {
+const firstMenus = (settings) =>
+  isMac
+    ? [
+        {
+          label: app.name,
+          submenu: [
+            { role: "about" },
+            separator,
+            settings,
+            separator,
+            { role: "services" },
+            separator,
+            { role: "hide" },
+            { role: "hideOthers" },
+            { role: "unhide" },
+            separator,
+            { role: "quit" },
+          ],
+        },
+        { role: "fileMenu" },
+      ]
+    : [{ label: "File", submenu: [settings, separator, { role: "quit" }] }];
+
+/**
+ * Install the application menu, and what its About item shows. Copy and paste
+ * depend on the menu on macOS.
+ *
+ * @param {object} handlers
+ * @param {(url: string) => void} handlers.openLink
+ * @param {() => void} handlers.openLogs
+ * @param {() => void} handlers.openSettings
+ */
+export function installMenu({ openLink, openLogs, openSettings }) {
+  app.setAboutPanelOptions({
+    applicationName: app.name,
+    applicationVersion: app.getVersion(),
+    // In brackets after Sift's own version.
+    version: `Electron ${process.versions.electron}`,
+    copyright: "Copyright © 2026 syn",
+    website: repositoryUrl,
+  });
   /** @type {import("electron").MenuItemConstructorOptions[]} */
   const developerItems = app.isPackaged
     ? []
-    : [{ role: "reload" }, { role: "toggleDevTools" }, { type: "separator" }];
+    : [{ role: "reload" }, { role: "toggleDevTools" }, separator];
   /** @type {import("electron").MenuItemConstructorOptions[]} */
   const template = [
-    ...macOnlyMenus,
-    { role: "fileMenu" },
+    ...firstMenus({
+      label: "AI Settings…",
+      accelerator: "CommandOrControl+,",
+      click: openSettings,
+    }),
     { role: "editMenu" },
     {
       label: "View",
@@ -27,7 +73,7 @@ export function installMenu({ openLink, openLogs }) {
         { role: "resetZoom" },
         { role: "zoomIn" },
         { role: "zoomOut" },
-        { type: "separator" },
+        separator,
         { role: "togglefullscreen" },
       ],
     },
@@ -40,8 +86,9 @@ export function installMenu({ openLink, openLogs }) {
           label: "Report a Problem",
           click: () => openLink(`${repositoryUrl}/issues`),
         },
-        { type: "separator" },
+        separator,
         { label: "Open Logs", click: openLogs },
+        ...(isMac ? [] : [separator, { role: /** @type {const} */ ("about") }]),
       ],
     },
   ];

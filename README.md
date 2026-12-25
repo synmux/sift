@@ -55,7 +55,7 @@ The filter chooses which senders you see, not which of their messages. If one su
 | `r`                  | Refresh                                  |
 | `/`                  | Filter senders and subjects              |
 | `c` / `C`            | Show the next or previous category       |
-| `,`                  | Open AI settings                         |
+| `,`, `⌘,` / `Ctrl+,` | Open AI settings                         |
 | `g`                  | Open the message in Gmail                |
 | `t`                  | Switch between the light and dark themes |
 | `?`                  | Show these shortcuts                     |
@@ -181,22 +181,22 @@ pnpm install
 pnpm start
 ```
 
-| Command         | What it does                                                 |
-| --------------- | ------------------------------------------------------------ |
-| `pnpm start`    | Runs the app.                                                |
-| `pnpm dev`      | Serves the page with the sample inbox, for work on the page. |
-| `pnpm check`    | Checks types.                                                |
-| `pnpm format`   | Formats every file.                                          |
-| `pnpm test`     | Runs the unit tests.                                         |
-| `pnpm e2e`      | Drives the app, out of sight, against a fake Google.         |
-| `pnpm run pack` | Packages an unsigned app for your computer in `dist`.        |
-| `pnpm smoke`    | Starts the packaged app and checks that it loads.            |
+| Command         | What it does                                                            |
+| --------------- | ----------------------------------------------------------------------- |
+| `pnpm start`    | Runs the app.                                                           |
+| `pnpm dev`      | Serves the page with the sample inbox at the `HOST` and `PORT` you set. |
+| `pnpm check`    | Checks types.                                                           |
+| `pnpm format`   | Formats every file.                                                     |
+| `pnpm test`     | Runs the unit tests.                                                    |
+| `pnpm e2e`      | Drives the app, out of sight, against a fake Google.                    |
+| `pnpm run pack` | Packages an unsigned app for your computer in `dist`.                   |
+| `pnpm smoke`    | Starts the packaged app and checks that it loads.                       |
 
-Run `pnpm run pack` before `pnpm smoke`.
+On macOS, `pnpm start` runs a copy of Electron that has Sift's name and icon. It makes one in `node_modules/.cache/sift` when you first run it, and another after an Electron update. You can delete old copies whenever Sift isn't running.
 
-- [docs/development.md](docs/development.md) covers environment variables, separate profiles, tests on Linux, and the API.
-- [AGENTS.md](AGENTS.md) covers the structure and the rules that the code follows.
-- [docs/releasing.md](docs/releasing.md) covers releases and signing.
+`SIFT_LOG_LEVEL` sets how much Sift logs: `trace`, `debug`, `info`, `warning`, `error`, or `fatal`.
+
+The design is in [AGENTS.md](AGENTS.md), and the release steps are in [docs/releasing.md](docs/releasing.md).
 
 ## Licence
 
