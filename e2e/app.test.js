@@ -52,6 +52,14 @@ suite("the app", { concurrency: 3 }, () => {
       await page.evaluate(() => Notification.requestPermission()),
       "denied",
     );
+    // macOS checks spelling itself, so Electron downloads nothing there.
+    if (process.platform !== "darwin")
+      assert.deepEqual(
+        await app.evaluate(({ session }) =>
+          session.defaultSession.getSpellCheckerLanguages(),
+        ),
+        [],
+      );
     await page.evaluate(() => {
       location.href = "https://example.com/";
     });

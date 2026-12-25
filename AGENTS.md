@@ -86,7 +86,7 @@ Modules export factories that take their dependencies, such as `createSession({ 
 - Playwright can't attach to a packaged app. Electron's fuses, which are switches set at build time, turn off the debugging it needs. That is why `scripts/smoke-packaged.js` reads the log.
 - `checkForUpdatesAndNotify` in electron-updater leaves a failed download as an unhandled rejection, which stops the app. Use `createUpdateCheck`.
 - Each system must build both architectures in one run. macOS and Windows update manifests don't include the architecture in their names.
-- `spellcheck: false` in `window.js` doesn't stop Electron asking Google for a spelling dictionary at startup on Linux. Electron's documentation says the same download happens on Windows, but not on macOS. `PRIVACY.md` discloses it, so update that if you stop it.
+- `spellcheck: false` doesn't stop Electron asking Google for a spelling dictionary at startup on Windows and Linux, and neither does `setSpellCheckerEnabled(false)`. `setSpellCheckerLanguages([])` in `window.js` does, so keep it.
 - An unpackaged Sift uses the same data folder as an installed one, and only one can run on a folder at a time. Pass `--user-data-dir` to keep them apart.
 - Read the v26 documentation for electron-builder. The unversioned pages describe v27.
 
