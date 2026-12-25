@@ -435,6 +435,42 @@ test("a sign-in that cannot be saved is undone and reported", async () => {
   assert.throws(() => session.workspace(), { code: "signed_out" });
 });
 
+test("a session that Google ends is over even if that cannot be saved", async () => {
+  const { google, store, start } = install();
+  const { session, call } = await start();
+  await session.setClient(clientFile);
+  await session.signIn();
+  store.save = async () => {
+    throw new Error("disk full");
+  };
+  google.expired = true;
+  const { status, data } = await call("GET", "/api/unread");
+  assert.equal(status, 401);
+  assert.equal(data.code, "signed_out");
+  assert.equal(session.state().status, "signed_out");
+  assert.equal(session.state().notice?.code, "session_expired");
+});
+
+test("a sign-in cancelled while Google answers asks Gmail for nothing", async () => {
+  const { google, start } = install();
+  const { session } = await start();
+  await session.setClient(clientFile);
+  const exchange = google.hold(/token$/);
+  const attempt = session.signIn();
+  attempt.catch(() => {});
+  await exchange.reached;
+  session.cancel();
+  exchange.release();
+  const profile = google.hold(/profile$/);
+  let asked = false;
+  profile.reached.then(() => {
+    asked = true;
+    profile.release();
+  });
+  await assert.rejects(attempt, { code: "sign_in_cancelled" });
+  assert.equal(asked, false);
+});
+
 test("a cancelled sign-in cannot disturb the one that replaced it", async () => {
   const { google, store, start } = install();
   const { session } = await start();
