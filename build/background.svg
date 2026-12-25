@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 380" width="540" height="380">
+  <!-- The window of the macOS disk image. After a change, export it again as
+       background.png (540 × 380) and background@2x.png (1080 × 760). The icon
+       positions are in electron-builder.yml. -->
+  <rect width="540" height="380" fill="#1e1e2e" />
+  <!-- The waves from the icon, running off the window. -->
+  <g fill="none" stroke="#a6ff00" stroke-width="20" stroke-linecap="round" stroke-opacity="0.1">
+    <path d="M-60 318c70-44 140-44 210 0s140 44 210 0 140-44 210 0" />
+    <path d="M-60 362c70-44 140-44 210 0s140 44 210 0 140-44 210 0" />
+  </g>
+  <text x="270" y="62" text-anchor="middle" font-family="Inter, Liberation Sans, sans-serif" font-size="24" font-weight="700" fill="#cdd6f4">Drag Sift into Applications</text>
+  <text x="270" y="88" text-anchor="middle" font-family="Inter, Liberation Sans, sans-serif" font-size="13" fill="#a6adc8">Then open it from there, and eject this disk</text>
+  <!-- One wave that ends as an arrow. -->
+  <g fill="none" stroke="#a6ff00" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M212 190c12-18 28-18 40 0s26 16 40 6c8-6 16-6 36-6" />
+    <path d="M314 176l14 14-14 14" />
+  </g>
+  <!-- macOS writes the names in black or white, depending on its theme. Both
+       are easy to read on this grey. -->
+  <g fill="#757a91">
+    <rect x="102" y="242" width="56" height="24" rx="12" />
+    <rect x="357" y="242" width="106" height="24" rx="12" />
+  </g>
+</svg>

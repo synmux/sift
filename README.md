@@ -18,6 +18,8 @@ Sift checks GitHub for a new release when it starts and once a day after that. I
 
 To look around before you connect anything, select **Try a sample inbox**.
 
+To try a change before it is released, [download a build from CI](docs/ci-builds.md).
+
 ## Connect your Gmail account
 
 Sift signs in with a Google client that belongs to you. A client is the identity an app shows Google when it asks for access. Google calls this setup Personal mode. It needs no review by Google, and it works only for the account that created it.

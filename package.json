@@ -17,7 +17,8 @@
     "format": "prettier --write .",
     "test": "node --test \"test/**/*.test.js\"",
     "e2e": "install-electron && node --test \"e2e/**/*.test.js\"",
-    "pack": "electron-builder --dir --publish never -c.mac.identity=null -c.electronFuses.resetAdHocDarwinSignature=true",
+    "build": "electron-builder --publish never -c.mac.identity=null -c.electronFuses.resetAdHocDarwinSignature=true",
+    "pack": "pnpm run build --dir",
     "smoke": "node scripts/smoke-packaged.js"
   },
   "engines": {

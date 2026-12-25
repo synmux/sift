@@ -79,6 +79,7 @@ Modules export factories that take their dependencies, such as `createSession({ 
 - On Windows, Playwright puts each argument in quotes without escaping backslashes. An app path that ends in one takes in the rest of the command line, and the launch times out.
 - GitHub accepts code scanning results only from public repositories, or from organisations that pay for Code Security. While this one is private, the DevSkim workflow keeps its results as an artifact.
 - Playwright can't attach to a packaged app. Electron's fuses, which are switches set at build time, turn off the debugging it needs. That is why `scripts/smoke-packaged.js` reads the log.
+- CI offers its packages for download, as `docs/ci-builds.md` describes. An artifact zipped by `upload-artifact` loses executable bits, so CI uploads finished files with `archive: false`, which takes one file at a time and ignores `name`.
 - `checkForUpdatesAndNotify` in electron-updater leaves a failed download as an unhandled rejection, which stops the app. Use `createUpdateCheck`.
 - Each system must build both architectures in one run. macOS and Windows update manifests don't include the architecture in their names.
 - Read the v26 documentation for electron-builder. The unversioned pages describe v27.
