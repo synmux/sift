@@ -88,3 +88,5 @@ The page reaches Sift through these routes, at `app://sift/` in the app and over
 | `POST /api/sorting`           | Saves the sorting settings. Claude and Jev need `consent` each time.                                                             |
 | `GET /api/preferences`        | Returns the theme.                                                                                                               |
 | `POST /api/preferences/theme` | Saves the theme, `dark` or `light`.                                                                                              |
+
+`GET /api/categories` and `GET /api/unread?continue=1` both start the first Gmail load if nothing has loaded yet, even with sorting off. Don't call either before the user presses **Load my inbox**.
