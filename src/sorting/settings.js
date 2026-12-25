@@ -19,7 +19,7 @@ const maxPreferences = 2000;
 export const defaultSettings = {
   enabled: false,
   provider: "ollamaChat",
-  ollamaChatModel: "gemma4:e2b",
+  ollamaChatModel: "gemma4:e2b-it-qat",
   ollamaDecisionModel: "pplx-decider-flash:4b",
   claudeModel: "haiku",
   preferences: "",

@@ -81,7 +81,7 @@ Select **AI settings** or press `,` to choose an engine, or **Off** to turn sort
 
 | Engine                | Where it runs    | What you need                                |
 | --------------------- | ---------------- | -------------------------------------------- |
-| Ollama language model | On your computer | [Ollama](https://ollama.com) 0.33.1 or later |
+| Ollama language model | On your computer | [Ollama](https://ollama.com) 0.30.6 or later |
 | Ollama decision model | On your computer | A recent version of Ollama                   |
 | Claude                | Anthropic        | An Anthropic API key                         |
 | Jev                   | TypeSafe         | A TypeSafe API key                           |
@@ -90,10 +90,10 @@ A language model reads a batch of emails and writes back a category for each. A 
 
 ### Ollama
 
-The default language model is `gemma4:e2b`. The download is between 5 and 8 GB, depending on your computer:
+The default language model is `gemma4:e2b-it-qat`, at about 4 GB:
 
 ```sh
-ollama pull gemma4:e2b
+ollama pull gemma4:e2b-it-qat
 ```
 
 The default decision model is `pplx-decider-flash:4b`, at about 6 GB:
