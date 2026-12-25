@@ -178,7 +178,7 @@ suite("sorting", () => {
     assert.equal(state.categories["mock-0-0"], "bulk");
     assert.ok(models.prompts.every(({ to }) => to === "ollama"));
     const [{ body }] = models.prompts;
-    assert.equal(body.model, "gemma4:e2b-it-qat");
+    assert.equal(body.model, "gemma4:e4b-it-qat");
     assert.equal(body.think, false);
     assert.doesNotMatch(JSON.stringify(body), /Take your time/, "full text");
   });

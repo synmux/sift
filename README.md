@@ -90,10 +90,10 @@ A language model reads a batch of emails and writes back a category for each. A 
 
 ### Ollama
 
-The default language model is `gemma4:e2b-it-qat`, at about 4 GB:
+The default language model is `gemma4:e4b-it-qat`, at about 6 GB:
 
 ```sh
-ollama pull gemma4:e2b-it-qat
+ollama pull gemma4:e4b-it-qat
 ```
 
 The default decision model is `pplx-decider-flash:4b`, at about 6 GB:
