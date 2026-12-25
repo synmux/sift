@@ -1,6 +1,5 @@
 import { app, Menu } from "electron";
-
-const repositoryUrl = "https://github.com/synmux/sift";
+import { repositoryUrl } from "./repository.js";
 
 const isMac = process.platform === "darwin";
 /** @type {import("electron").MenuItemConstructorOptions} */

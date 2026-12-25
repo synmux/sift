@@ -70,6 +70,7 @@ Modules export factories that take their dependencies, such as `createSession({ 
 - **Drawing must not move the focus.** The page redraws every second while mail loads. Use `redraw` in `ui/dom.js` for anything that redraws, and give each item a `data-key`.
 - **Actions reach only what is on show.** Use `reachable()` in `ui/app.js`, not `groups`, to choose messages.
 - **Every Gmail call has a cost.** Add new calls to the table in `quota.js`, which throws for calls it doesn't know. Each retry is paid for as well. Mark bulk reads as `background` so that they never delay a keypress.
+- **Sift installs an update only where something checks who made it.** That is macOS, which compares signatures. Windows packages are unsigned, and electron-updater checks nothing on Linux, so Sift only announces updates there. `updater.js` decides.
 - **Users see failures.** Give each new sign-in failure a code and a message in `sign-in-error.js`, and each new sorting failure one in `sorting/problem.js`.
 
 ## Things that surprise people

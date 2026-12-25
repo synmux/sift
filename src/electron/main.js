@@ -144,7 +144,7 @@ async function start() {
     },
   });
   app.on("second-instance", showWindow);
-  if (!hidden) startUpdates();
+  if (!hidden) startUpdates({ openLink: openInBrowser });
   app.on("activate", showWindow);
 }
 

@@ -18,13 +18,13 @@ Sift uses that permission for these purposes:
 
 ## Where your data goes
 
-| Destination                   | What Sift sends                                                                                                                                                   |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Google                        | Requests to read and change your mail, and your sign-in.                                                                                                          |
-| A sender you unsubscribe from | The unsubscribe request that the sender's own message asks for. It can identify you to them.                                                                      |
-| Anthropic                     | The sender, subject, preview, and mailing-list flag of each unread message, plus your sorting preferences, if you choose Claude.                                  |
-| TypeSafe AI, Inc.             | The same details and preferences, if you choose Jev.                                                                                                              |
-| GitHub                        | From an installed Sift, a request for the latest version at each start and then once a day, and the download if there is one. It contains nothing from your mail. |
+| Destination                   | What Sift sends                                                                                                                                                              |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Google                        | Requests to read and change your mail, and your sign-in.                                                                                                                     |
+| A sender you unsubscribe from | The unsubscribe request that the sender's own message asks for. It can identify you to them.                                                                                 |
+| Anthropic                     | The sender, subject, preview, and mailing-list flag of each unread message, plus your sorting preferences, if you choose Claude.                                             |
+| TypeSafe AI, Inc.             | The same details and preferences, if you choose Jev.                                                                                                                         |
+| GitHub                        | From an installed Sift, a request for the latest version at each start and then once a day. On macOS, also the download if there is one. It contains nothing from your mail. |
 
 ## How Sift sorts your mail
 
