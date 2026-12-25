@@ -24,7 +24,7 @@ Sift uses that permission for these purposes:
 | A sender you unsubscribe from | The unsubscribe request that the sender's own message asks for. It can identify you to them.                                                                                        |
 | Anthropic                     | The sender, subject, preview, and mailing-list flag of each unread message, plus your sorting preferences, if you choose Claude.                                                    |
 | TypeSafe AI, Inc.             | The same details and preferences, if you choose Jev.                                                                                                                                |
-| GitHub                        | A request for the latest version of Sift, at each start and then once a day, and the download if there is one. It contains nothing from your mail.                                  |
+| GitHub                        | From an installed Sift, a request for the latest version at each start and then once a day, and the download if there is one. It contains nothing from your mail.                   |
 
 ## How Sift sorts your mail
 

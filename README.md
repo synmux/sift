@@ -16,7 +16,7 @@ Releases will appear on the [releases page](https://github.com/synmux/sift/relea
 | Windows | `windows-setup.exe`      | The installer isn't signed. If SmartScreen stops it, select **More info**, then **Run anyway**. |
 | Linux   | `.AppImage` or `.deb`    | To stay signed in after you quit, you need a password store such as GNOME Keyring or KWallet.   |
 
-Sift checks GitHub for a new release when it starts and once a day after that. It downloads a new release in the background, tells you when it is ready, and installs it when you quit. If you installed the `.deb`, Linux may ask for an administrator's password at that point.
+An installed Sift checks GitHub for a new release when it starts and once a day after that. It downloads a new release in the background, tells you when it is ready, and installs it when you quit. If you installed the `.deb`, Linux may ask for an administrator's password at that point.
 
 To look around before you connect anything, select **Try a sample inbox**.
 

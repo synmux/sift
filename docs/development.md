@@ -36,6 +36,8 @@ With this switch, the logs go in that folder too, in `logs/sift.log`. In any pro
 
 Sorting works there, with real engines. If you choose Claude or Jev, Sift sends the sample messages to that company, and you pay for it.
 
+Keep `HOST` on this computer, as it is by default. The server has no sign-in. If you listen on `0.0.0.0` or a network address, anyone who can reach it can use its API, change its settings, and sort with your Claude or Jev key at your expense.
+
 ## Tests on Linux
 
 `pnpm e2e` and `pnpm smoke` open the real app, so they need a display. On a machine without one, use a virtual one:
