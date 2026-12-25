@@ -293,6 +293,33 @@ suite("categories", { concurrency: 3 }, () => {
     );
   });
 
+  test("a key is forgotten only while its box is on show", async (context) => {
+    const { page } = await launchSample(context);
+    const saved = () =>
+      page.evaluate(
+        async () => (await (await fetch("/api/sorting")).json()).hasClaudeKey,
+      );
+    const save = async (name) => {
+      await page.getByRole("button", { name, exact: true }).click();
+      await page.locator("#dialog").waitFor({ state: "hidden" });
+    };
+    await page.keyboard.press(",");
+    await page.getByLabel("Claude, from Anthropic").check();
+    await page.getByLabel("API key", { exact: true }).fill("sk-ant-test");
+    await save("Agree and send mail to Claude");
+    assert.equal(await saved(), true);
+    await page.keyboard.press(",");
+    await page.getByLabel("Forget the saved key, and stop").check();
+    await page.getByLabel("Ollama language model, on this computer").check();
+    await save("Save");
+    assert.equal(await saved(), true);
+    await page.keyboard.press(",");
+    await page.getByLabel("Claude, from Anthropic").check();
+    await page.getByLabel("Forget the saved key, and stop").check();
+    await save("Save");
+    assert.equal(await saved(), false);
+  });
+
   test("mail goes to TypeSafe only after the user agrees", async (context) => {
     const { page, view, prompts, faults } = await launchSample(context, {
       ollama: false,

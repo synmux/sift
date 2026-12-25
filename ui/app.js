@@ -18,6 +18,28 @@ import { isSamePlace, keepPlace } from "./view.js";
 const progressPauseMs = 1000;
 /** Stands in for the id of a label that Gmail has yet to create. */
 const pendingLabelId = "Label_pending";
+/** Keys that move through senders or messages. */
+const moveKeys = ["j", "k", "ArrowDown", "ArrowUp"];
+/** Every other key that does something in the inbox. */
+const otherKeys = [
+  "Enter",
+  "o",
+  "Escape",
+  "e",
+  "m",
+  "s",
+  "l",
+  "u",
+  "z",
+  "r",
+  "/",
+  "x",
+  "g",
+  "c",
+  "C",
+  ",",
+  "?",
+];
 
 let groups = [],
   index = 0,
@@ -184,7 +206,9 @@ function render() {
         else render();
       }),
   );
-  $$("#actions button").forEach((b) => (b.disabled = busy || !g));
+  $$("#actions button").forEach(
+    (b) => (b.disabled = busy || !targets().length),
+  );
   $("#detailHeading").innerHTML = g
     ? `<span class="avatar">${esc(initials(g))}</span><div><h2>${esc(g.displayName)}</h2><div class="sender-meta"><span class="address">${esc(g.email)}</span>${g.unsubscribe.hasOneClick ? '<span class="pill">One-click unsubscribe</span>' : ""}</div></div>`
     : "<h2>Your inbox, with breathing room.</h2>";
@@ -203,7 +227,7 @@ function render() {
           )
           .join("")}`
       : lastRefresh
-        ? '<div class="empty">You’re caught up. Refresh whenever you’re ready.</div>'
+        ? `<div class="empty">${groups.length ? "Your other mail is hidden from this view." : "You’re caught up. Refresh whenever you’re ready."}</div>`
         : "",
     // The focus chooses a message, so it may only be where the cursor is.
     // Elsewhere it would take the cursor back when the window next gets it.
@@ -477,17 +501,23 @@ async function perform(action, extra = {}, messages = targets()) {
       for (const g of groups)
         for (const m of g.messages)
           m.labelIds = m.labelIds.filter((id) => id !== pendingLabelId);
-      await loadLabels();
-      const label = labels.find(
-        (l) =>
-          l.id === extra.labelId ||
-          l.name.toLowerCase() === extra.labelName?.toLowerCase(),
-      );
-      if (label)
-        for (const g of groups)
-          for (const m of g.messages)
-            if (ids.includes(m.id) && !m.labelIds.includes(label.id))
-              m.labelIds.push(label.id);
+      const { labelId } = result;
+      if (!labels.some(({ id }) => id === labelId))
+        labels.push({ id: labelId, name: extra.labelName });
+      for (const g of groups)
+        for (const m of g.messages)
+          if (ids.includes(m.id) && !m.labelIds.includes(labelId))
+            m.labelIds.push(labelId);
+      // The mail has its label now, whatever becomes of the list.
+      loadLabels().then(render, (error) => {
+        if (error.code === "signed_out" || ended) report(error);
+        else
+          toast(
+            `The label was applied, but Sift couldn’t reload your labels: ${error.message}`,
+            true,
+            "error",
+          );
+      });
     }
     toast(
       action === "unsubscribe"
@@ -548,8 +578,10 @@ async function openPreview() {
       render();
     }
   } catch (e) {
-    previewText = e.message;
-    render();
+    if (preview === m.id) {
+      previewText = e.message;
+      render();
+    }
   }
 }
 function closeDialog() {
@@ -758,7 +790,8 @@ document.addEventListener("keydown", (e) => {
       target.id !== "closeDialog"
     ) {
       e.preventDefault();
-      confirmAction?.();
+      // Held down since it opened the dialog, Enter has agreed to nothing.
+      if (!e.repeat) confirmAction?.();
     }
     return;
   }
@@ -770,36 +803,19 @@ document.addEventListener("keydown", (e) => {
   }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const key = e.key;
+  const moves = moveKeys.includes(key);
+  const isShortcut = moves || otherKeys.includes(key);
+  // Holding a key moves through the mail. It must not repeat anything else, or
+  // it would act on each sender in turn, even through a button.
+  if (e.repeat && isShortcut && !moves) {
+    e.preventDefault();
+    return;
+  }
   // Someone who has tabbed to a button or link means to press it. The sender on
   // show has nothing left to press, so there Enter opens their messages.
   if (key === "Enter" && target.closest("button:not(.group.active), a")) return;
-  if (
-    [
-      "j",
-      "k",
-      "ArrowDown",
-      "ArrowUp",
-      "Enter",
-      "o",
-      "Escape",
-      "e",
-      "m",
-      "s",
-      "l",
-      "u",
-      "z",
-      "r",
-      "/",
-      "x",
-      "g",
-      "c",
-      "C",
-      ",",
-      "?",
-    ].includes(key)
-  )
-    e.preventDefault();
-  if (["j", "k", "ArrowDown", "ArrowUp"].includes(key)) {
+  if (isShortcut) e.preventDefault();
+  if (moves) {
     const delta = ["j", "ArrowDown"].includes(key) ? 1 : -1;
     if (focus >= 0)
       focus = Math.max(
@@ -812,7 +828,8 @@ document.addEventListener("keydown", (e) => {
     // Left behind, the focus would have Enter press the sender it is on.
     if (focus < 0 && target.matches(".group"))
       $(".group.active")?.focus({ preventScroll: true });
-    $(".message.focused, .group.active")?.scrollIntoView({ block: "nearest" });
+    const place = $(".message.focused") ?? $(".group.active");
+    place?.scrollIntoView({ block: "nearest" });
   } else if (key === "Enter" || key === "o") openPreview();
   else if (key === "Escape") {
     if (preview) {
