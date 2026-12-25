@@ -11,7 +11,7 @@
   "type": "module",
   "main": "src/electron/main.js",
   "scripts": {
-    "start": "electron .",
+    "start": "node scripts/start.js",
     "dev": "node src/dev-server.js",
     "check": "tsc -p .",
     "format": "prettier --write .",
@@ -36,7 +36,7 @@
   },
   "devDependencies": {
     "@types/he": "^1.2.3",
-    "@types/node": "^24.19.5",
+    "@types/node": "^26.6.12",
     "conf": "^16.0.0",
     "electron": "46.0.0-beta.7",
     "electron-builder": "26.18.0",

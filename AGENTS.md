@@ -12,6 +12,8 @@ Run all of these before you commit:
 pnpm format && pnpm check && pnpm test && pnpm e2e
 ```
 
+On Linux without a display, `pnpm e2e` and `pnpm smoke` need `xvfb-run`. See `docs/development.md`.
+
 After you change packaging, also run `pnpm run pack && pnpm smoke`. `pnpm run pack` skips signing on purpose. Do not run `electron-builder` for macOS without `-c.mac.identity=null`, because it can pick any certificate in the keychain. It also treats `identity=-` as a search term, so that setting does not mean ad hoc signing.
 
 ## Structure
@@ -43,8 +45,12 @@ flowchart LR
 | `src/sorting/`  | Categories, the four engines, and their settings. Never imports Electron.      |
 | `src/electron/` | The window, menu, secret storage, updates, and startup.                        |
 | `ui/`           | The page. Add a new file to the list in `src/core/assets.js` or it won't load. |
+| `scripts/`      | Starting Sift from source, and the check on a packaged app.                    |
 | `test/`         | Unit tests, with fakes for Gmail and Google.                                   |
 | `e2e/`          | Playwright tests that drive the real app with a fake Google inside it.         |
+| `scripts/`      | The smoke test for a packaged app.                                             |
+| `build/`        | The icon and the macOS entitlements, for electron-builder.                     |
+| `docs/`         | Guides to development and releases, and dated designs and plans.               |
 
 Modules export factories that take their dependencies, such as `createSession({ store, fetcher, openBrowser })`. Keep module-level state out of `src/`.
 
@@ -69,6 +75,9 @@ Modules export factories that take their dependencies, such as `createSession({ 
 
 ## Things that surprise people
 
+- macOS takes the app's name and icon from the bundle it runs from, and `app.setName` can't change them. `pnpm start` therefore runs a copy of `Electron.app` that `scripts/brand-electron.js` makes in `node_modules/.cache/sift`. Its executable must still be called `Electron`, because Electron takes any other name to mean that the app is packaged.
+- Electron itself remembers the window's place, in its own `Local State` file, through `windowStatePersistence`. It isn't one of Sift's settings.
+- The menu reaches the page by pressing one of its buttons with `pressButton`, so that the page still needs no IPC.
 - Never use top-level `await app.whenReady()`. Electron becomes ready only after the entry module finishes, so it never resolves.
 - Electron 46 removed the synchronous `safeStorage` methods, so only the asynchronous ones exist. Sift pins a 46 beta until `46.0.0` ships.
 - `GET /api/categories` starts the Gmail load if nothing has loaded, so the page must not call it before the user presses **Load my inbox**.
@@ -77,15 +86,22 @@ Modules export factories that take their dependencies, such as `createSession({ 
 - electron-store registers an `ipcMain` listener when constructed. With no preload and a sandboxed window, the page can't reach it. Never call `Store.initRenderer()`, and don't add a preload to "fix" the "no IPC" rule.
 - Gmail reports rate limits as 403 as well as 429, and omits `labelIds` from a message that has no labels.
 - On Windows, Playwright puts each argument in quotes without escaping backslashes. An app path that ends in one takes in the rest of the command line, and the launch times out.
-- GitHub accepts code scanning results only from public repositories, or from organisations that pay for Code Security. While this one is private, the DevSkim workflow keeps its results as an artifact.
+- GitHub accepts code scanning results only from public repositories, or from organisations that pay for Code Security. This one is public. If it ever goes private, the DevSkim workflow keeps its results as an artifact instead.
 - Playwright can't attach to a packaged app. Electron's fuses, which are switches set at build time, turn off the debugging it needs. That is why `scripts/smoke-packaged.js` reads the log.
 - CI offers its packages for download, as `docs/ci-builds.md` describes. An artifact zipped by `upload-artifact` loses executable bits, so CI uploads finished files with `archive: false`, which takes one file at a time and ignores `name`.
 - `checkForUpdatesAndNotify` in electron-updater leaves a failed download as an unhandled rejection, which stops the app. Use `createUpdateCheck`.
 - Each system must build both architectures in one run. macOS and Windows update manifests don't include the architecture in their names.
+- `spellcheck: false` doesn't stop Electron asking Google for a spelling dictionary at startup on Windows and Linux, and neither does `setSpellCheckerEnabled(false)`. `setSpellCheckerLanguages([])` in `window.js` does, so keep it.
+- An unpackaged Sift uses the same data folder as an installed one, and only one can run on a folder at a time. Pass `--user-data-dir` to keep them apart.
 - Read the v26 documentation for electron-builder. The unversioned pages describe v27.
 
 ## Further reading
 
-- Design: `docs/superpowers/specs/2026-12-22-desktop-app-design.md`
-- Stores and sorting engines: `docs/superpowers/specs/2026-12-24-storage-and-sorting-engines-design.md`
+- Environment variables, switches, tests, and API routes: `docs/development.md`
 - Releases and signing: `docs/releasing.md`
+
+The files in `docs/superpowers/` record why Sift was built as it was. They are finished work, not tasks to carry out. Each starts with a note on what has changed since. Where one disagrees with this file or the code, it is out of date.
+
+- Desktop app: `docs/superpowers/specs/2026-12-22-desktop-app-design.md`
+- Stores and sorting engines: `docs/superpowers/specs/2026-12-24-storage-and-sorting-engines-design.md`
+- Progress bars: `docs/superpowers/specs/2026-12-24-progress-bars-design.md`

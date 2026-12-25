@@ -27,8 +27,10 @@ import { createSecureStorage } from "./secure-storage.js";
 import { startUpdates } from "./updater.js";
 import {
   createWindow,
+  matchTheme,
   openInBrowser,
   pageUrl,
+  pressButton,
   restrictWebContents,
 } from "./window.js";
 
@@ -69,6 +71,13 @@ async function start() {
     openStore: (name, options) => new ElectronStore({ ...options, name }),
   });
   const themeStore = createThemeStore(stores.section("theme"));
+  /** The saved theme, which the window has to match whenever it is used. */
+  const useSavedTheme = () => {
+    const theme = themeStore.load();
+    matchTheme(theme);
+    return theme;
+  };
+  useSavedTheme();
   const session = createSession({
     store: createCredentialStore({ slot: stores.slot("google"), cipher }),
     fetcher,
@@ -97,11 +106,18 @@ async function start() {
   ]);
   const handle = createApi({
     getWorkspace: session.workspace,
-    assets: createAssets({ theme: themeStore.load }),
+    assets: createAssets({ theme: useSavedTheme }),
     routes: {
       ...createSessionRoutes(session),
       ...createSortingRoutes(sorter, session),
-      ...createPreferenceRoutes(themeStore),
+      ...createPreferenceRoutes({
+        ...themeStore,
+        save(theme) {
+          // First, as the page keeps the theme even if it can't be saved.
+          matchTheme(theme);
+          themeStore.save(theme);
+        },
+      }),
     },
   });
 
@@ -112,11 +128,6 @@ async function start() {
     return handle(request);
   });
   restrictWebContents();
-  installMenu({
-    openLink: openInBrowser,
-    openLogs: () => shell.openPath(app.getPath("logs")),
-  });
-
   const openWindow = () => createWindow({ hidden, onFailed: crash });
   let window = openWindow();
   const showWindow = () => {
@@ -124,6 +135,14 @@ async function start() {
     if (window.isMinimized()) window.restore();
     if (!hidden) window.show();
   };
+  installMenu({
+    openLink: openInBrowser,
+    openLogs: () => shell.openPath(app.getPath("logs")),
+    openSettings() {
+      showWindow();
+      pressButton(window, "aiSettings");
+    },
+  });
   app.on("second-instance", showWindow);
   if (!hidden) startUpdates();
   app.on("activate", showWindow);

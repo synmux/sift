@@ -104,23 +104,56 @@ export const oneClickUrl = (message) =>
   null;
 
 /**
- * The address in the angle brackets that open at `start`. Its first part can
- * be quoted, and then hold a bracket of its own.
+ * Remove the spaces that an address may have around its dots and its @, such as
+ * those that a comment leaves behind. A quoted part keeps its own.
+ *
+ * @param {string} address
+ */
+const foldSpaces = (address) =>
+  address.includes("@")
+    ? address.replace(
+        /"(?:\\.?|[^"\\])*(?:"|$)|\s+/gs,
+        (part, /** @type {number} */ offset) => {
+          const around = [address[offset - 1], address[offset + part.length]];
+          const isSpare =
+            !part.startsWith('"') &&
+            around.some((character) => character === "@" || character === ".");
+          return isSpare ? "" : part;
+        },
+      )
+    : address;
+
+/**
+ * The address in the angle brackets that open at `start`, without any comments.
+ * Its first part can be quoted, and then hold a bracket of its own.
  *
  * @param {string} from
  * @param {number} start
  */
 function addressIn(from, start) {
+  let address = "";
   let quoted = false;
+  let commentDepth = 0;
   let end = start + 1;
   for (; end < from.length; end++) {
-    if (from[end] === "\\" && quoted) end++;
-    else if (from[end] === '"') quoted = !quoted;
-    else if (from[end] === ">" && !quoted) break;
+    const character = from[end];
+    const inComment = commentDepth > 0;
+    if (character === "\\" && (quoted || inComment)) {
+      const escaped = from[++end] ?? "";
+      if (!inComment) address += character + escaped;
+      continue;
+    }
+    if (character === ">" && !quoted && !inComment) break;
+    if (character === '"' && !inComment) quoted = !quoted;
+    if (character === "(" && !quoted) commentDepth++;
+    else if (character === ")" && inComment) commentDepth--;
+    else if (!inComment) address += character;
   }
-  const inside = from.slice(start + 1, end);
-  // With a quote that never closes, the first bracket has to do.
-  return (quoted ? inside.split(">", 1)[0] : inside).trim();
+  // With a quote that never closes, the first bracket has to do. The same goes
+  // for a comment that never closes, unless the address came before it.
+  if (quoted || (commentDepth > 0 && !address.trim()))
+    address = from.slice(start + 1, end).split(">", 1)[0];
+  return foldSpaces(address.trim());
 }
 
 /**
@@ -160,7 +193,7 @@ function readSender(from) {
     if (!inComment && commentDepth === 0) withoutComments += character;
     if (character === ")" && inComment) commentDepth--;
   }
-  const bare = withoutComments.trim();
+  const bare = foldSpaces(withoutComments.trim());
   const isComplete = !quoted && commentDepth === 0;
   const lastBracket = from.lastIndexOf("<");
   if (

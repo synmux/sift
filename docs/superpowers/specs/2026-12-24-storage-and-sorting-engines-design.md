@@ -1,5 +1,14 @@
 # Electron 46, one preferences store, four sorting engines, and sorting preferences
 
+> **Status on 25 December 2026:** built, and merged to `main` on 24 December, including the optional theme part. The move to `46.0.0` waits for its release. This is a record of the design, and `AGENTS.md` describes Sift as it is now.
+>
+> What differs from the text below:
+>
+> - The stores are in `src/core/stores.js`, not `src/electron/stores.js`. The electron-store library is passed in from `main.js`.
+> - Sorting is off until the user chooses an engine, so `enabled` starts as `false`.
+> - The settings dialog has an **Off** choice beside the four engines, instead of a tick box.
+> - The button that opens the dialog is called **AI settings**, not **Categories**.
+
 ## Intent
 
 Four changes from the top of `TODO.md`, built in this order:

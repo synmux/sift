@@ -1,5 +1,7 @@
 # Progress bars for loading and sorting
 
+> **Status on 25 December 2026:** built, and merged to `main` on 24 December. It still describes the progress row as it is.
+
 ## Intent
 
 syn wants to see how far mail fetching and classification have got, and to know when each has finished. The page already receives both counts every second. It shows them as small text in two places: "Loaded 7 of 23" in the header and "Sorting: 10 of 40" in the sidebar. Neither says that the work is done.

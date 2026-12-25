@@ -1,5 +1,15 @@
 # Sift as a published desktop app
 
+> **Status on 25 December 2026:** release 1 is built, and merged to `main` on 24 December. It hasn't been published. Release 2 hasn't started. This is a record of the design, and `AGENTS.md` describes Sift as it is now.
+>
+> What has changed since:
+>
+> - Sift uses Electron 46, not 45.
+> - Settings and encrypted secrets are in electron-store files, not files of their own. The theme is there too, not in `localStorage`. See [the storage design](2026-12-24-storage-and-sorting-engines-design.md).
+> - The sign-in screen asks for the client file before the Gmail API.
+> - Sorting can send mail to Claude or Jev if the user agrees, so mail no longer always stays on the device.
+> - The repository is public, and the `electron` branch is gone.
+
 ## Context
 
 Sift is a local Node server plus a vanilla JS page. Connecting it to Gmail means creating a Google OAuth client, going through the OAuth Playground and pasting a refresh token into environment variables. The goal is a cross-platform desktop app that anyone can install and sign in to.
