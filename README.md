@@ -10,11 +10,11 @@ There is no release to download yet. Until there is, [download a build from CI](
 
 Releases will appear on the [releases page](https://github.com/synmux/sift/releases), with a file for each system:
 
-| System  | File                     | Notes                                                                                           |
-| ------- | ------------------------ | ----------------------------------------------------------------------------------------------- |
-| macOS   | `.dmg`, `arm64` or `x64` | Choose `arm64` for Apple silicon and `x64` for Intel.                                           |
-| Windows | `windows-setup.exe`      | The installer isn't signed. If SmartScreen stops it, select **More info**, then **Run anyway**. |
-| Linux   | `.AppImage` or `.deb`    | To stay signed in after you quit, you need a password store such as GNOME Keyring or KWallet.   |
+| System  | File                     | Notes                                                                                                                                                                                                 |
+| ------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| macOS   | `.dmg`, `arm64` or `x64` | Choose `arm64` for Apple silicon and `x64` for Intel.                                                                                                                                                 |
+| Windows | `windows-setup.exe`      | The installer isn't signed. If SmartScreen stops it, select **More info**, then **Run anyway**.                                                                                                       |
+| Linux   | `.AppImage` or `.deb`    | On Ubuntu 24.04 or later, choose the `.deb`, because an AppImage runs there without Chromium's sandbox. To stay signed in after you quit, you need a password store such as GNOME Keyring or KWallet. |
 
 An installed Sift checks GitHub for a new release when it starts and once a day after that. On macOS, it downloads a new release in the background, tells you when it is ready, and installs it when you quit.
 

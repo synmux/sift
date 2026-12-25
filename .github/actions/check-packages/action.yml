@@ -1,0 +1,40 @@
+name: Check the packages
+description: Installs the packages in dist as a user would, and starts Sift from them.
+
+runs:
+  using: composite
+  steps:
+    # macOS calls an app damaged if its signature doesn't match its contents.
+    - name: Check the apps in the macOS disk images
+      if: runner.os == 'macOS'
+      shell: bash
+      run: |
+        for image in dist/Sift-*-mac-*.dmg; do
+          volume="$(mktemp -d)"
+          hdiutil attach "$image" -readonly -nobrowse -mountpoint "$volume"
+          test -x "$volume/Sift.app/Contents/MacOS/Sift"
+          codesign --verify --deep --strict "$volume/Sift.app"
+          hdiutil detach "$volume"
+        done
+
+    - name: Install Sift on Windows and start it
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        $installer = Get-Item dist/Sift-*-windows-setup.exe
+        $process = Start-Process $installer -ArgumentList /S -Wait -PassThru
+        if ($process.ExitCode -ne 0) { throw "The installer failed: $($process.ExitCode)" }
+        node scripts/smoke-packaged.js "$env:LOCALAPPDATA\Programs\sift\Sift.exe"
+
+    - name: Start the Linux AppImage
+      if: runner.os == 'Linux'
+      shell: bash
+      run: xvfb-run --auto-servernum node scripts/smoke-packaged.js dist/Sift-*-linux-x86_64.AppImage
+
+    - name: Install the Linux package and start it
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install --yes ./dist/Sift-*-linux-amd64.deb
+        xvfb-run --auto-servernum node scripts/smoke-packaged.js /opt/Sift/sift

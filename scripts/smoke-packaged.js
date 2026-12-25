@@ -1,5 +1,6 @@
-// Starts the app electron-builder has just packaged for this computer, and
-// checks from its log that the page loaded and could talk to Sift.
+// Starts the app electron-builder has just packaged for this computer, or an
+// installed one if given its path, and checks from its log that the page loaded
+// and could talk to Sift.
 //
 // The fuses set in electron-builder.yml stop Playwright attaching to a
 // packaged app, so the log is the only way to see in.
@@ -7,7 +8,7 @@ import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
@@ -15,16 +16,29 @@ import { fileURLToPath } from "node:url";
 const timeoutMs = 90_000;
 const output = fileURLToPath(new URL("../dist/", import.meta.url));
 const suffix = process.arch === "x64" ? "" : `-${process.arch}`;
-const executable = join(
-  output,
-  {
-    darwin: `mac${suffix}/Sift.app/Contents/MacOS/Sift`,
-    win32: `win${suffix}-unpacked/Sift.exe`,
-    linux: `linux${suffix}-unpacked/sift`,
-  }[process.platform],
-);
+const installed = process.argv[2];
+const executable = installed
+  ? resolve(installed)
+  : join(
+      output,
+      {
+        darwin: `mac${suffix}/Sift.app/Contents/MacOS/Sift`,
+        win32: `win${suffix}-unpacked/Sift.exe`,
+        linux: `linux${suffix}-unpacked/sift`,
+      }[process.platform],
+    );
 if (!existsSync(executable))
-  throw new Error(`Package Sift first: there is no ${executable}`);
+  throw new Error(
+    installed
+      ? `There is no ${executable}`
+      : `Package Sift first: there is no ${executable}`,
+  );
+/**
+ * Ubuntu keeps Chromium's sandbox to apps that a package installed, so an
+ * unpacked one can't have it. Any other must start as it would for a user.
+ */
+const needsNoSandbox =
+  !installed && process.env.CI && process.platform === "linux";
 
 /** What the log must show, in any order. */
 const expected = [/Sift window ready/, /GET \/api\/session 200/];
@@ -39,7 +53,7 @@ const sift = spawn(
     `--user-data-dir=${profile}`,
     "--use-mock-keychain",
     "--password-store=basic",
-    ...(process.env.CI && process.platform === "linux" ? ["--no-sandbox"] : []),
+    ...(needsNoSandbox ? ["--no-sandbox"] : []),
   ],
   { stdio: "ignore", env: { ...process.env, SIFT_LOG_LEVEL: "debug" } },
 );

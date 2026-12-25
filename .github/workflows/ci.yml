@@ -33,8 +33,9 @@ jobs:
           - os: windows-latest
             targets: --win nsis:x64 nsis:arm64
             download: dist/Sift-*-windows-setup.exe
+          # The .deb is built only to check that it installs.
           - os: ubuntu-latest
-            targets: --linux AppImage:x64 AppImage:arm64
+            targets: --linux AppImage:x64 AppImage:arm64 deb:x64
             download: dist/Sift-*-linux-x86_64.AppImage
             arm-download: dist/Sift-*-linux-arm64.AppImage
     steps:
@@ -55,17 +56,7 @@ jobs:
       # Unsigned, so this needs no secrets and is safe for pull requests.
       - run: pnpm run build ${{ matrix.targets }}
       - run: ${{ runner.os == 'Linux' && 'xvfb-run --auto-servernum' || '' }} pnpm run smoke
-      # macOS calls an app damaged if its signature doesn't match its contents.
-      - name: Check the apps in the macOS disk images
-        if: runner.os == 'macOS'
-        run: |
-          for image in dist/Sift-*-mac-*.dmg; do
-            volume="$(mktemp -d)"
-            hdiutil attach "$image" -readonly -nobrowse -mountpoint "$volume"
-            test -x "$volume/Sift.app/Contents/MacOS/Sift"
-            codesign --verify --deep --strict "$volume/Sift.app"
-            hdiutil detach "$volume"
-          done
+      - uses: ./.github/actions/check-packages
       # Uploaded as they are, each under its own file name, not in a zip.
       # 90 days is the longest that GitHub keeps files for a public repository.
       - name: Offer the build for download
