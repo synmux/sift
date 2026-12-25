@@ -92,8 +92,8 @@ A language model reads a batch of emails and writes back a category for each. A 
 
 GitHub puts a person's name on its notifications, even the ones about what you did yourself, so they can look like personal mail. Sift reads what GitHub says about each one, and sorts them like this:
 
-- **Your own activity**, such as your comments and pushes, is always `notification`. Sift needs no model to see that, so it costs nothing and sends nothing.
-- **Everything else** goes to the model, with the reason GitHub gives for sending it and whether a person or a bot caused it. Sift tells the model that it is `important` only if a person asks you for something, a person reports a bug in your project, or it is about security or billing.
+- **Your own activity**, such as your comments and pushes, is always `notification`. Sift needs no model to see that, so it costs nothing and sends nothing. Reports on workflow runs go to the model, even for runs that you started, because the news is how they went.
+- **Everything else** goes to the model, with the reason GitHub gives for sending it, whether a person or a bot caused it, and whether the project is in your own account. Sift tells the model that it is `important` only if a person asks you for something, a person reports a bug in your own project, or it is about security or billing. A project in an organisation doesn't count as your own.
 
 Sorting preferences override both. If you have any, the model sorts your own activity too, because your rules might be about it.
 

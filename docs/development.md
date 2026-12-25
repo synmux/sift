@@ -40,7 +40,7 @@ Keep `HOST` on this computer, as it is by default. The server has no sign-in. If
 
 ## Score a sorting engine
 
-Unit tests use fake models, so they can't tell you whether a change to the guidance in `categories.js` helps. This sorts an invented inbox of 46 emails, mostly from GitHub, with a real engine, and says which it got wrong:
+Unit tests use fake models, so they can't tell you whether a change to the guidance in `categories.js` helps. This sorts an invented inbox, mostly of GitHub notifications, with a real engine, and says which it got wrong:
 
 ```sh
 node scripts/score-sorting.js ollamaChat --runs 3

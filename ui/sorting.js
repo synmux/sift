@@ -121,7 +121,7 @@ const remoteEngines = {
  * @param {string} engine
  */
 const disclosureTo = (company, engine) =>
-  `<p data-disclosure><strong>Sift will send ${company} the sender, subject and preview of each unread message in this account</strong>, so that ${engine} can choose its category. It also says whether the message came from a mailing list. For a GitHub notification, it adds the reason GitHub gives for sending it, and whether you, another person or a bot caused it. It sends your sorting preferences too, and nothing else from your mail.</p>`;
+  `<p data-disclosure><strong>Sift will send ${company} the sender, subject and preview of each unread message in this account</strong>, so that ${engine} can choose its category. It also says whether the message came from a mailing list. For a GitHub notification, it adds the reason GitHub gives for sending it, whether you, another person or a bot caused it, and whether the project is your own. It sends your sorting preferences too, and nothing else from your mail.</p>`;
 
 /**
  * Fill the dialog with the sorting settings.

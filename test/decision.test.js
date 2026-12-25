@@ -133,13 +133,22 @@ suite("decision requests", () => {
     );
     assert.ok(review);
     const message = normalize(review.message);
-    const expected = { reasons: ["review_requested"], actor: "person" };
+    const expected = {
+      reasons: ["review_requested"],
+      actor: "person",
+      ownProject: false,
+    };
     assert.deepEqual(
       decisionRequest(message, { model }).state.github,
       expected,
     );
     const [described] = JSON.parse(describeMail([message]));
     assert.deepEqual(described.github, expected);
+    for (const sent of [
+      JSON.stringify(decisionRequest(message, { model })),
+      describeMail([message]),
+    ])
+      assert.doesNotMatch(sent, /mosei|robinashe/i);
     assert.equal("github" in describeEmail(normalize({ id: "a" })), false);
   });
 

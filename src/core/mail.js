@@ -25,6 +25,8 @@ import { isExternalLink } from "./external-links.js";
  *   they don't say what this one asks for.
  * @property {"reader" | "person" | "bot" | null} actor Who did what the email
  *   reports, or null if GitHub doesn't say.
+ * @property {boolean} ownProject Whether the repository is in the reader's own
+ *   account. One in an organisation isn't, whatever they do there.
  */
 
 /**
@@ -252,10 +254,21 @@ function readGitHubNotice(message, email) {
     githubBots.includes(actor) ||
     // The reader set off the run, but the news is how it went.
     reasons.includes("ci_activity");
-  const isReader = actor === login("X-GitHub-Recipient");
+  const reader = login("X-GitHub-Recipient");
+  // GitHub starts the subject with the repository, before any text of others.
+  const owner = /^(?:re: *)?\[([\w-]+)\/[\w.-]+\]/i.exec(
+    header(message, "Subject"),
+  )?.[1];
   return {
     reasons,
-    actor: !actor ? null : isBot ? "bot" : isReader ? "reader" : "person",
+    actor: !actor
+      ? null
+      : isBot
+        ? "bot"
+        : actor === reader
+          ? "reader"
+          : "person",
+    ownProject: Boolean(reader) && owner?.toLowerCase() === reader,
   };
 }
 

@@ -22,7 +22,7 @@ export const categories = /** @type {Category[]} */ (Object.keys(descriptions));
 export const guidance = [
   'If two fit, choose the one nearer the top, but only use "important" when the reader would regret missing the email.',
   'Senders often claim urgency to sell something: that is "bulk".',
-  `An email with a "github" field is an automatic update from GitHub, so it is never "personal", even when the sender has a person's name. Its "actor" is who did what it reports: the reader, another person, or a bot. Its "reasons" say why the reader follows the thread. GitHub repeats them on every later email, so judge what this one asks from its subject and preview. It is "important" only if a person asks the reader for something, if a person reports a bug in the reader's own project, or if it is about security or billing. Otherwise it is "notification".`,
+  `An email with a "github" field is an automatic update from GitHub, so it is never "personal", even when the sender has a person's name. Its "actor" is who did what it reports: the reader, another person, or a bot. Its "reasons" say why the reader follows the thread. GitHub repeats them on every later email, so judge what this one asks from its subject and preview. "ownProject" says whether the project is the reader's own. The email is "important" only if a person asks the reader for something, if a person reports a bug and "ownProject" is true, or if it is about security or billing. Otherwise it is "notification".`,
 ];
 
 const builtIn = `Sort each email into exactly one category:

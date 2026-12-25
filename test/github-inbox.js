@@ -178,6 +178,14 @@ notify(
   "quietfern created an issue (robinashe/kettle#45) It quits straight away with 'bad font'. 2.2.1 still works. Log attached.",
 );
 notify(
+  "bug in another project",
+  ["notification"],
+  stranger,
+  ["subscribed"],
+  "[teapot-labs/infuser] Display flickers after an update (Issue #325)",
+  "quietfern created an issue (teapot-labs/infuser#325) Since 4.2.0, the display flickers when the pump starts. Steps: update, then brew anything.",
+);
+notify(
   "security alert",
   ["important"],
   { name: "GitHub", login: "github" },

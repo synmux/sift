@@ -36,7 +36,7 @@ test("a GitHub notification says why it came and who acted", () => {
         "X-GitHub-Recipient": "robinashe",
         "X-GitHub-Reason": reasons,
       }),
-      { reasons: given, actor },
+      { reasons: given, actor, ownProject: false },
       `${sender}: ${reasons}`,
     );
   }
@@ -61,7 +61,11 @@ test("only GitHub's own address is believed", () => {
 });
 
 test("a notification without the headers, or with odd ones, is still GitHub's", () => {
-  assert.deepEqual(noticeOf({}), { reasons: [], actor: null });
+  assert.deepEqual(noticeOf({}), {
+    reasons: [],
+    actor: null,
+    ownProject: false,
+  });
   // Two missing accounts are not the same account.
   assert.equal(noticeOf({ "X-GitHub-Sender": "" })?.actor, null);
   assert.equal(noticeOf({ "X-GitHub-Sender": "mosei" })?.actor, "person");
@@ -76,6 +80,22 @@ test("a notification without the headers, or with odd ones, is still GitHub's", 
     noticeOf({ "X-GitHub-Reason": "mention;".repeat(500) })?.reasons.length,
     20,
   );
+});
+
+test("a project is the reader's own if it is in their account", () => {
+  const isOwn = (Subject, recipient = "robinashe") =>
+    noticeOf({ Subject, "X-GitHub-Recipient": recipient })?.ownProject;
+  assert.equal(isOwn("[RobinAshe/kettle] Crash (Issue #1)"), true);
+  assert.equal(isOwn("Re: [robinashe/kettle.js] Crash (Issue #1)"), true);
+  for (const subject of [
+    "[teapot-labs/infuser] Crash (Issue #1)",
+    "[teapot-labs/infuser] [robinashe/kettle] Crash (Issue #1)",
+    "[robinashe-labs/kettle] Crash (Issue #1)",
+    "[robinashe] A security advisory",
+    "",
+  ])
+    assert.equal(isOwn(subject), false, subject);
+  assert.equal(isOwn("[robinashe/kettle] Crash (Issue #1)", ""), false);
 });
 
 test("only the reader's own activity needs no model", () => {
