@@ -48,6 +48,12 @@ export function createFakeModels() {
      * @type {(state: { subject: string }) => number}
      */
     decisionStatusOf: () => models.decisionStatus,
+    /**
+     * The status for a request to Ollama's language model about some emails.
+     *
+     * @type {(emails: { subject: string }[]) => number}
+     */
+    chatStatusOf: () => 200,
     /** The status Claude answers with. */
     claudeStatus: 200,
     claudeError: "refused",
@@ -128,6 +134,10 @@ export function createFakeModels() {
           return json(models.decided(body));
         }
         models.prompts.push({ to: "ollama", body });
+        const status = models.chatStatusOf(
+          JSON.parse(body.messages.at(-1).content),
+        );
+        if (status !== 200) return json({ error: "refused" }, status);
         return json({ message: { content: await models.reply(body) } });
       }
       const body = JSON.parse(options.body);
