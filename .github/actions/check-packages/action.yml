@@ -1,5 +1,5 @@
 name: Check the packages
-description: Installs the packages in dist as a user would, and starts Sift from them.
+description: Installs the packages in dist on Windows and Linux and starts Sift from them. On macOS, checks the apps in the disk images.
 
 runs:
   using: composite
