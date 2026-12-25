@@ -28,7 +28,7 @@ export function startUpdates({ openLink }) {
   autoUpdater.on("error", () => {});
   /**
    * Kept here because a notification that is garbage collected can't be clicked.
-   * @type {Notification}
+   * @type {Notification | undefined}
    */
   let notification;
   // Not `checkForUpdatesAndNotify`: it leaves a failed download unhandled.
@@ -36,6 +36,8 @@ export function startUpdates({ openLink }) {
     updater: autoUpdater,
     installs,
     announce(version) {
+      // Yesterday's message would otherwise stay on show, unable to be clicked.
+      notification?.close();
       notification = new Notification(
         installs
           ? {
