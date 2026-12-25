@@ -57,7 +57,7 @@ import { defaultSettings, parseSettings } from "./settings.js";
  * The version of what the page says is sent: `disclosureTo` in `ui/sorting.js`.
  * Raise it when more is sent, as an earlier agreement doesn't cover that.
  */
-const disclosure = 2;
+const disclosure = 3;
 
 /**
  * @typedef {object} Remote What a provider that sends mail away needs.
