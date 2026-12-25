@@ -153,11 +153,12 @@ function startAgain() {
 }
 /** Show an error, or the sign-in screen if the session has ended. */
 function report(error) {
+  // Another request can end the session before the user has read this.
+  if (error.mustShow) mustSee = error.message;
   if (error.code !== "signed_out" && !ended) {
     toast(error.message, false, "error");
     return;
   }
-  if (error.mustShow) mustSee = error.message;
   startAgain();
 }
 /** What to say in place of an empty list of senders. */
@@ -452,7 +453,8 @@ async function perform(action, extra = {}, messages = targets()) {
     start = here(),
     startCategory = category;
   busy = true;
-  revision++;
+  mustSee = null;
+  const ownRevision = ++revision;
   if (["done", "read", "unsubscribe"].includes(action)) {
     groups = groups
       .map((g) => ({
@@ -512,7 +514,8 @@ async function perform(action, extra = {}, messages = targets()) {
       // The mail has its label now, whatever becomes of the list.
       loadLabels().then(render, (error) => {
         if (error.code === "signed_out" || ended) report(error);
-        else
+        // Undo reverses the latest action, which may no longer be this one.
+        else if (revision === ownRevision)
           toast(
             `The label was applied, but Sift couldn’t reload your labels: ${error.message}`,
             true,
@@ -542,6 +545,7 @@ async function perform(action, extra = {}, messages = targets()) {
 async function undoAction() {
   if (busy) return;
   busy = true;
+  mustSee = null;
   revision++;
   try {
     const d = await api("/api/undo", {});
@@ -702,7 +706,8 @@ function labelPicker() {
   input.onkeydown = (e) => {
     if (e.key === "Enter") {
       e.preventDefault();
-      $("#labelOptions button")?.click();
+      // Held down since it opened the picker, Enter has chosen nothing.
+      if (!e.repeat) $("#labelOptions button")?.click();
     }
   };
   showLabelOptions();

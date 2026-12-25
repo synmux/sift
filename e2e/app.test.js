@@ -137,6 +137,31 @@ suite("the app", { concurrency: 3 }, () => {
     await labelled.first().waitFor({ state: "detached" });
   });
 
+  test("a list of labels that fails late leaves the next action's toast alone", async (context) => {
+    const { page } = await launchSample(context);
+    await page.evaluate(() => {
+      const realFetch = window.fetch;
+      window.fetch = async (address, options) => {
+        if (String(address) !== "/api/labels")
+          return realFetch(address, options);
+        await new Promise((resolve) => (globalThis.failLabels = resolve));
+        return Response.json({ error: "Too late" }, { status: 500 });
+      };
+    });
+    await page.keyboard.press("l");
+    await page
+      .getByRole("textbox", { name: "Find or create a label" })
+      .fill("Later on");
+    await page.keyboard.press("Enter");
+    await page.getByText("12 messages labelled.").waitFor();
+    await page.keyboard.press("s");
+    await page.getByText("12 messages starred.").waitFor();
+    await page.evaluate(() => globalThis.failLabels());
+    // Time enough for the failure to be shown, if it were going to be.
+    await page.waitForTimeout(200);
+    assert.match(await page.locator("#toast").innerText(), /starred/);
+  });
+
   const lateFailures = [
     { next: "one", keys: ["j", "Enter"] },
     { next: "time it is open", keys: ["Escape", "Enter"] },
@@ -201,6 +226,15 @@ suite("the app", { concurrency: 3 }, () => {
     for (let count = 0; count < 2; count++) await page.keyboard.down("t");
     await page.keyboard.up("t");
     assert.notEqual(await theme(), before);
+    // Nor can it choose from the labels it has just listed.
+    await page.locator('[data-action="label"]').focus();
+    await page.keyboard.down("Enter");
+    await page.locator(".label-option").first().waitFor();
+    await page.keyboard.down("Enter");
+    await page.waitForTimeout(200);
+    await page.keyboard.up("Enter");
+    assert.equal(await page.locator("#dialog").isVisible(), true);
+    await page.keyboard.press("Escape");
     // Nor can it answer the question it has just raised.
     await page.locator('[data-action="unsubscribe"]').focus();
     await page.keyboard.down("Enter");
