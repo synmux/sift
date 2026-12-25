@@ -1,5 +1,15 @@
 # Sift desktop app implementation plan
 
+> **Status on 25 December 2026:** built, and merged to `main` on 24 December. This is a record, not work to carry out.
+>
+> One step has no record of being done: the gate in Task 3, signing in with a real Personal mode client.
+>
+> What has changed since:
+>
+> - Sift uses Electron 46, not 45.
+> - Credentials are in `secrets.json`, and the credential store takes a `slot` instead of a `path`.
+> - `external-links.js` is in `src/core/`. `inbox.js` and `log-file.js` don't exist: their work is in `mail.js`, `mailbox-gmail.js`, and `logging.js`.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Ship Sift as a signed-in, installable desktop app on macOS, Windows and Linux.

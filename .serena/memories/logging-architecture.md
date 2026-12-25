@@ -1,8 +1,8 @@
-# Logging architecture (updated 2026-12-22 for the desktop app)
+# Logging architecture (updated 2026-12-25)
 
 - LogTape 2.4.x with @logtape/pretty and @logtape/file. `configureLogging({ env, interactive, sink, logFile })` is in `src/core/logging.js`. Only the entry points call it: `src/electron/main.js` and `src/dev-server.js`. A second call throws "Already configured".
 - The desktop app also writes to a file, in up to 5 files of 1 MB each. Help → Open Logs shows them.
-- Loggers are in `src/core/loggers.js`: `log.{app,requests,oauth,gmail,unsubscribe,inbox,actions,updates}` under the root category `sift` (`appCategory`).
+- Loggers are in `src/core/loggers.js`: `log.{app,requests,oauth,gmail,unsubscribe,inbox,actions,updates,sorting}` under the root category `sift` (`appCategory`).
 - Request id: `src/core/api.js` wraps each request in `withContext({ requestId })`, and the formatter prefixes `#<id>`. This works because configureLogging sets `contextLocalStorage`. Without configuration, withContext only runs the callback.
 - Outbound calls go through `tracedFetch(url, options, { logger, target })` in `src/core/http.js`. `target` is what gets logged: the Gmail path without its query, the OAuth host, or the unsubscribe host from `hostOf`.
 - Tests enforce the privacy rules: no tokens, secrets, or Bearer headers, no OAuth error_description, no unsubscribe URL paths or mailto local parts, and no query strings.

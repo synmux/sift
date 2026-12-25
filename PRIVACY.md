@@ -1,6 +1,6 @@
 # Privacy policy
 
-Last updated: 24 December 2026
+Last updated: 25 December 2026
 
 Sift is a desktop app that shows you your unread Gmail messages and changes them when you ask. It runs on your computer. The people who make Sift operate no server for it, and they receive none of your data.
 
@@ -10,7 +10,7 @@ When you sign in, you give Sift permission to read, label, archive, and send mai
 
 Sift uses that permission for these purposes:
 
-- To list your unread inbox messages, with their senders, subjects, dates, labels, and previews.
+- To list your unread inbox messages, with their senders, subjects, dates, labels, previews, and unsubscribe addresses.
 - To show the text of a message when you open it.
 - To archive, star, label, or mark messages as read when you say so.
 - To sort your unread messages into categories, if you turn that on.
@@ -18,13 +18,13 @@ Sift uses that permission for these purposes:
 
 ## Where your data goes
 
-| Destination                   | What Sift sends                                                                                                                  |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Google                        | Requests to read and change your mail, and your sign-in.                                                                         |
-| A sender you unsubscribe from | The unsubscribe request that the sender's own message asks for. It can identify you to them.                                     |
-| Anthropic                     | The sender, subject, preview, and mailing-list flag of each unread message, plus your sorting preferences, if you choose Claude. |
-| TypeSafe AI, Inc.             | The same details and preferences, if you choose Jev.                                                                             |
-| GitHub                        | A request for the latest version of Sift, at each start and then once a day. It contains nothing from your mail.                 |
+| Destination                   | What Sift sends                                                                                                                                                                     |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Google                        | Requests to read and change your mail, and your sign-in. On Windows and Linux, also a request for a spelling dictionary when Sift starts. That one contains nothing from your mail. |
+| A sender you unsubscribe from | The unsubscribe request that the sender's own message asks for. It can identify you to them.                                                                                        |
+| Anthropic                     | The sender, subject, preview, and mailing-list flag of each unread message, plus your sorting preferences, if you choose Claude.                                                    |
+| TypeSafe AI, Inc.             | The same details and preferences, if you choose Jev.                                                                                                                                |
+| GitHub                        | A request for the latest version of Sift, at each start and then once a day, and the download if there is one. It contains nothing from your mail.                                  |
 
 ## How Sift sorts your mail
 

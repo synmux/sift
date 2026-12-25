@@ -1,0 +1,88 @@
+# Develop Sift
+
+The [README](../README.md#develop) lists the commands. This page covers what they don't tell you. For the structure and the rules, see [AGENTS.md](../AGENTS.md).
+
+## Environment variables
+
+Sift reads these from the environment. It doesn't load a `.env` file. If you use mise, `mise.toml` sets the first three for you.
+
+| Variable         | Used by            | Without it  | With mise   | What it does                                                                                       |
+| ---------------- | ------------------ | ----------- | ----------- | -------------------------------------------------------------------------------------------------- |
+| `SIFT_LOG_LEVEL` | App and `pnpm dev` | `info`      | `debug`     | Sets the least serious level to log: `trace`, `debug`, `info`, `warning`, `error`, or `fatal`.     |
+| `HOST`           | `pnpm dev`         | `127.0.0.1` | `localhost` | Sets the address to listen on.                                                                     |
+| `PORT`           | `pnpm dev`         | `8080`      | `8000`      | Sets the port to listen on.                                                                        |
+| `NO_COLOR`       | App and `pnpm dev` | Unset       | Unset       | Any value turns off colour in the terminal.                                                        |
+| `CI`             | Tests on Linux     | Unset       | Unset       | Any value turns off Chromium's sandbox in `pnpm e2e` and `pnpm smoke`. Running as root needs this. |
+
+A log level that Sift doesn't know stops it at startup.
+
+## Separate profiles
+
+`pnpm start` uses the same data folder as an installed Sift, so it shares your settings and sign-in. Only one copy can run on a folder at a time. A second one shows the first one's window and quits.
+
+To work in a profile of its own, name a folder:
+
+```fish
+pnpm start --user-data-dir=/tmp/sift-dev
+```
+
+With this switch, the logs go in that folder too, in `logs/sift.log`. In any profile, you can find them by selecting **Help**, then **Open Logs**. Sift starts a new log file at 1 MB and keeps the last few.
+
+`--hidden` runs Sift without showing a window, and without checking for updates. The tests use it.
+
+## The development server
+
+`pnpm dev` serves the page and the sample inbox over HTTP. You can't sign in to Gmail there, and it forgets every setting when it stops.
+
+Sorting works there, with real engines. If you choose Claude or Jev, Sift sends the sample messages to that company, and you pay for it.
+
+## Tests on Linux
+
+`pnpm e2e` and `pnpm smoke` open the real app, so they need a display. On a machine without one, use a virtual one:
+
+```fish
+xvfb-run --auto-servernum pnpm e2e
+```
+
+In a container that runs as root, set `CI` as well:
+
+```fish
+env CI=1 xvfb-run --auto-servernum pnpm e2e
+```
+
+One sign-in test needs a secret service, so it never runs on Linux.
+
+## Checks on GitHub
+
+| Workflow               | Runs on                                           | What it does                                                                 |
+| ---------------------- | ------------------------------------------------- | ---------------------------------------------------------------------------- |
+| **CI**                 | Pull requests and pushes to `main`                | Checks formatting and types, runs every test, then packages and starts Sift. |
+| **devskim**            | Pull requests and pushes to `main`                | Scans the code for security problems.                                        |
+| **Release**            | Tags that start with `v`                          | Builds a draft release. See [releasing.md](releasing.md).                    |
+| **Claude Code Review** | Pull requests from this repository's own branches | Reviews the change.                                                          |
+| **Claude Code**        | `@claude` from the owner or a collaborator        | Answers in the issue or pull request.                                        |
+
+CI runs on macOS, Windows, and Linux. `pnpm check` checks only types, and CI also fails on formatting, so run `pnpm format` before you push.
+
+## API routes
+
+The page reaches Sift through these routes, at `app://sift/` in the app and over HTTP in the development server. Requests and answers are JSON. An error has an `error` message, and a `code` if the page needs to recognise it.
+
+| Route                         | What it does                                                                                                                     |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/session`            | Says who is signed in, and whether the sign-in outlasts the app.                                                                 |
+| `POST /api/session/client`    | Takes the text of a Google client file, in `file`.                                                                               |
+| `POST /api/session/sign-in`   | Opens the browser, and answers when the user finishes or gives up.                                                               |
+| `POST /api/session/cancel`    | Stops a sign-in.                                                                                                                 |
+| `POST /api/session/sign-out`  | Signs out. `forgetClient` also forgets the Google client.                                                                        |
+| `POST /api/session/demo`      | Opens the sample inbox.                                                                                                          |
+| `GET /api/unread`             | Refreshes the inbox and returns what has loaded. `?continue=1` reports on a load without starting another.                       |
+| `GET /api/message/{id}`       | Returns the text of one message.                                                                                                 |
+| `GET /api/labels`             | Lists the user's own labels.                                                                                                     |
+| `POST /api/action`            | Applies `done`, `read`, `star`, `label`, or `unsubscribe` to the messages in `ids`. `label` needs a `labelId` or `labelName`.    |
+| `POST /api/undo`              | Reverses the last action.                                                                                                        |
+| `GET /api/categories`         | Sorts what has loaded, and reports so far. `?retry=1` tries again after a problem. `?retry=failed` also retries failed messages. |
+| `GET /api/sorting`            | Returns the sorting settings. It never returns an API key, only whether one is saved.                                            |
+| `POST /api/sorting`           | Saves the sorting settings. Claude and Jev need `consent` each time.                                                             |
+| `GET /api/preferences`        | Returns the theme.                                                                                                               |
+| `POST /api/preferences/theme` | Saves the theme, `dark` or `light`.                                                                                              |

@@ -21,12 +21,20 @@ Windows packages are unsigned, and Linux packages don't need a signature.
 ## Publish a version
 
 1. Set `version` in `package.json` and commit the change.
-2. Tag that commit with the same version, such as `v1.2.0`, and push the tag.
-3. Wait for the **Release** workflow. It creates the draft only if the tag matches, the tests pass, and Sift starts on all three systems. It doesn't start the packages for the other architecture, such as Intel Macs.
+2. Tag that commit with the same version, and push the tag:
+
+   ```fish
+   git tag v1.2.0
+   git push origin v1.2.0
+   ```
+
+3. Wait for the **Release** workflow. It creates the draft only if the tag matches, the type check and unit tests pass, and Sift starts on all three systems. It doesn't run the end-to-end tests, so check that CI passed on the commit. It also doesn't start the packages for the other architecture, such as Intel Macs.
 4. Install the draft's packages and try them.
 5. Publish the release on GitHub. Installed copies find it within a day.
 
-Updates need a public repository. Sift can't read releases from a private one.
+Before the first release, remove the note in `README.md` that says there is nothing to download.
+
+Updates work only while the repository is public. Sift can't read releases from a private one.
 
 ## Ship a shared Google client
 
