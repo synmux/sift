@@ -11,7 +11,8 @@ import { headlineOf } from "./logging.js";
  * @param {boolean} dependencies.installs Whether to download a new release, to
  *   install when the user quits. Otherwise the user only hears of it.
  * @param {(version: string) => void} dependencies.announce Called once for
- *   each version, when it is ready to install or for the user to download.
+ *   each version that is ready to install. Called at every check for one that
+ *   the user has to download, as a message is easy to miss.
  * @returns {() => Promise<void>}
  */
 export function createUpdateCheck({ updater, installs, announce }) {
@@ -29,8 +30,7 @@ export function createUpdateCheck({ updater, installs, announce }) {
         log.updates.info("Downloading Sift {version}", { version });
         await result.downloadPromise;
       }
-      if (version === announced) return;
-      announced = version;
+      if (installs && version === announced) return;
       log.updates.info(
         installs
           ? "Sift {version} will be installed on quitting"
@@ -38,6 +38,7 @@ export function createUpdateCheck({ updater, installs, announce }) {
         { version },
       );
       announce(version);
+      announced = version;
     } catch (error) {
       log.updates.warning("Could not update Sift: {reason}", {
         reason: headlineOf(error.message),

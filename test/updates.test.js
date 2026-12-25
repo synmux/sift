@@ -58,7 +58,7 @@ test("a downloaded update is announced once", async () => {
   assert.deepEqual(announced, ["1.1.0"]);
 });
 
-test("an update that Sift won't install is announced once, for each version", async () => {
+test("an update that Sift won't install is announced at every check", async () => {
   const announced = [];
   const outcomes = [found("1.1.0"), found("1.1.0"), found("1.2.0")];
   const check = createUpdateCheck({
@@ -69,7 +69,25 @@ test("an update that Sift won't install is announced once, for each version", as
   await check();
   await check();
   await check();
-  assert.deepEqual(announced, ["1.1.0", "1.2.0"]);
+  assert.deepEqual(announced, ["1.1.0", "1.1.0", "1.2.0"]);
+});
+
+test("an update that could not be announced is announced at the next check", async () => {
+  const announced = [];
+  let isBroken = true;
+  const check = createUpdateCheck({
+    updater: updaterFinding(found("1.1.0", async () => [])),
+    installs: true,
+    announce(version) {
+      if (isBroken) throw new Error("No notification service");
+      announced.push(version);
+    },
+  });
+  await check();
+  isBroken = false;
+  await check();
+  await check();
+  assert.deepEqual(announced, ["1.1.0"]);
 });
 
 test("nothing is announced when Sift is up to date or cannot be updated", async () => {

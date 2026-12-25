@@ -1,7 +1,7 @@
 import { app, Notification } from "electron";
 import electronUpdater from "electron-updater";
 import { createUpdateCheck } from "../core/updates.js";
-import { repositoryUrl } from "./repository.js";
+import { latestReleaseUrl } from "./repository.js";
 
 const checkIntervalMs = 24 * 60 * 60 * 1000;
 /**
@@ -44,13 +44,11 @@ export function startUpdates({ openLink }) {
             }
           : {
               title: `Sift ${version} is available`,
-              body: "Select this message to open the download page.",
+              body: "To download it, choose Help, then Latest Release.",
             },
       );
-      if (!installs)
-        notification.on("click", () =>
-          openLink(`${repositoryUrl}/releases/latest`),
-        );
+      // Some Linux desktops never report a click, so the message names the menu.
+      if (!installs) notification.on("click", () => openLink(latestReleaseUrl));
       notification.show();
     },
   });
