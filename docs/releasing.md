@@ -9,7 +9,7 @@ macOS packages need a paid [Apple Developer Program](https://developer.apple.com
 1. In the repository's **Settings**, select **Environments**, and create one called `release`. The release workflow takes its secrets from there.
 2. Under **Deployment branches and tags**, allow only the branch `main` and the tag `v*`. Otherwise a workflow on any branch could read the secrets.
 3. Under **Required reviewers**, add yourself. The workflow then waits for your approval each time, even if somebody else pushes a tag.
-4. Add these secrets to the environment:
+4. Add these secrets to the environment, not to the repository. If they are already in the repository's own secrets, delete them there, because a workflow on any branch can read those:
 
    | Secret                     | What it holds                                                                         |
    | -------------------------- | ------------------------------------------------------------------------------------- |
