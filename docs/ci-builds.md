@@ -42,9 +42,16 @@ Run the installer. If SmartScreen stops it, select **More info**, then **Run any
 
 ### Linux
 
-Browsers don't keep the permission to run a file, so add it:
+Browsers don't keep the permission to run a file, so add it. For Intel and AMD:
 
 ```fish
-chmod +x Sift-*-linux-*.AppImage
+chmod +x Sift-*-linux-x86_64.AppImage
 ./Sift-*-linux-x86_64.AppImage
+```
+
+For ARM:
+
+```fish
+chmod +x Sift-*-linux-arm64.AppImage
+./Sift-*-linux-arm64.AppImage
 ```
