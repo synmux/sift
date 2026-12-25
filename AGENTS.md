@@ -71,7 +71,7 @@ Modules export factories that take their dependencies, such as `createSession({ 
 ## Things that surprise people
 
 - macOS takes the app's name and icon from the bundle it runs from, and `app.setName` can't change them. `pnpm start` therefore runs a copy of `Electron.app` that `scripts/brand-electron.js` makes in `node_modules/.cache/sift`. Its executable must still be called `Electron`, because Electron takes any other name to mean that the app is packaged.
-- Electron itself remembers the window's place, in its own `Preferences` file, through `windowStatePersistence`. It isn't one of Sift's settings.
+- Electron itself remembers the window's place, in its own `Local State` file, through `windowStatePersistence`. It isn't one of Sift's settings.
 - The menu reaches the page by pressing one of its buttons with `pressButton`, so that the page still needs no IPC.
 - Never use top-level `await app.whenReady()`. Electron becomes ready only after the entry module finishes, so it never resolves.
 - Electron 46 removed the synchronous `safeStorage` methods, so only the asynchronous ones exist. Sift pins a 46 beta until `46.0.0` ships.
