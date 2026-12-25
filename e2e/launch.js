@@ -100,7 +100,8 @@ export async function launch(context, { executablePath } = {}) {
         NO_COLOR: "1",
         FAKE_GOOGLE_GRANTS: JSON.stringify(grants),
       },
-      timeout: 20_000,
+      // macOS checks an app it has not seen before, which can take a while.
+      timeout: executablePath ? 90_000 : 20_000,
     });
     const page = await app.firstWindow();
     // Generous, because CI machines are slow. It only costs time on failure.

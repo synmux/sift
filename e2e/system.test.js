@@ -158,11 +158,15 @@ suite("Sift on the desktop", { concurrency: 3 }, () => {
     // On macOS, the menu can open a window that has yet to choose its screen.
     const loaded = page.waitForEvent("load");
     await app.evaluate(({ BrowserWindow, Menu }) => {
-      BrowserWindow.getAllWindows()[0].reload();
-      Menu.getApplicationMenu()
-        .items.flatMap(({ submenu }) => submenu?.items ?? [])
-        .find(({ label }) => label === "AI Settings…")
-        .click();
+      const [{ webContents }] = BrowserWindow.getAllWindows();
+      // By then the old page, with its open dialog, has gone.
+      webContents.once("did-navigate", () =>
+        Menu.getApplicationMenu()
+          .items.flatMap(({ submenu }) => submenu?.items ?? [])
+          .find(({ label }) => label === "AI Settings…")
+          .click(),
+      );
+      webContents.reload();
     });
     await loaded;
     await settings.waitFor();

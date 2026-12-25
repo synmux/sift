@@ -90,7 +90,10 @@ async function removeAbandonedDrafts(directory) {
     // Another start may finish with its draft at any moment.
     const details = await stat(draft).catch(() => null);
     if (details && Date.now() - details.mtimeMs > abandonedAfterMs)
-      await rm(draft, { recursive: true, force: true });
+      // It only wastes space, so it must not stop Sift from starting.
+      await rm(draft, { recursive: true, force: true }).catch((error) =>
+        console.warn(`Could not remove ${draft}: ${error.message}`),
+      );
   }
 }
 
