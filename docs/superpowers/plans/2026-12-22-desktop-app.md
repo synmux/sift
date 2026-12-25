@@ -6,7 +6,7 @@
 >
 > What has changed since:
 >
-> - Sift uses Electron 46, not 45.
+> - Sift uses Electron 46, not 45, and Node 26, not 24.
 > - Credentials are in `secrets.json`, and the credential store takes a `slot` instead of a `path`.
 > - `external-links.js` is in `src/core/`. `inbox.js` and `log-file.js` don't exist: their work is in `mail.js`, `mailbox-gmail.js`, and `logging.js`.
 

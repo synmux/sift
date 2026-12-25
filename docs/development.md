@@ -64,6 +64,13 @@ CI=1 xvfb-run --auto-servernum pnpm e2e
 
 One sign-in test needs a secret service, so it never runs on Linux.
 
+## Upgrade Node or pnpm
+
+Several files name a version, because different tools read them. Change them together:
+
+- **Node:** `.node-version`, which CI and releases also use, `.tool-versions`, and `mise.toml`. For a new major version, change `engines` and `@types/node` in `package.json`, and the README, too. Then run `pnpm install`, because `pnpm-lock.yaml` records `@types/node` as well.
+- **pnpm:** `packageManager` in `package.json`, which CI and releases also use, `.tool-versions`, and `mise.toml`. Then run `pnpm install`, because `pnpm-lock.yaml` records the version as well.
+
 ## Checks on GitHub
 
 | Workflow               | Runs on                                                                           | What it does                                                                                                  |
