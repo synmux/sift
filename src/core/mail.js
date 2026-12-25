@@ -104,6 +104,26 @@ export const oneClickUrl = (message) =>
   null;
 
 /**
+ * Remove the spaces that an address may have around its dots and its @, such as
+ * those that a comment leaves behind. A quoted part keeps its own.
+ *
+ * @param {string} address
+ */
+const foldSpaces = (address) =>
+  address.includes("@")
+    ? address.replace(
+        /"(?:\\.?|[^"\\])*(?:"|$)|\s+/gs,
+        (part, /** @type {number} */ offset) => {
+          const around = [address[offset - 1], address[offset + part.length]];
+          const isSpare =
+            !part.startsWith('"') &&
+            around.some((character) => character === "@" || character === ".");
+          return isSpare ? "" : part;
+        },
+      )
+    : address;
+
+/**
  * The address in the angle brackets that open at `start`, without any comments.
  * Its first part can be quoted, and then hold a bracket of its own.
  *
@@ -133,7 +153,7 @@ function addressIn(from, start) {
   // for a comment that never closes, unless the address came before it.
   if (quoted || (commentDepth > 0 && !address.trim()))
     address = from.slice(start + 1, end).split(">", 1)[0];
-  return address.trim();
+  return foldSpaces(address.trim());
 }
 
 /**
@@ -173,7 +193,7 @@ function readSender(from) {
     if (!inComment && commentDepth === 0) withoutComments += character;
     if (character === ")" && inComment) commentDepth--;
   }
-  const bare = withoutComments.trim();
+  const bare = foldSpaces(withoutComments.trim());
   const isComplete = !quoted && commentDepth === 0;
   const lastBracket = from.lastIndexOf("<");
   if (
