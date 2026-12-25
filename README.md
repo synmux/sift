@@ -79,21 +79,21 @@ Sift can ask a model to sort your unread mail into categories. Sorting is off un
 
 Select **AI settings** or press `,` to choose an engine, or **Off** to turn sorting off. There are four engines:
 
-| Engine                | Where it runs    | What you need                |
-| --------------------- | ---------------- | ---------------------------- |
-| Ollama language model | On your computer | [Ollama](https://ollama.com) |
-| Ollama decision model | On your computer | A recent version of Ollama   |
-| Claude                | Anthropic        | An Anthropic API key         |
-| Jev                   | TypeSafe         | A TypeSafe API key           |
+| Engine                | Where it runs    | What you need                                |
+| --------------------- | ---------------- | -------------------------------------------- |
+| Ollama language model | On your computer | [Ollama](https://ollama.com) 0.33.1 or later |
+| Ollama decision model | On your computer | A recent version of Ollama                   |
+| Claude                | Anthropic        | An Anthropic API key                         |
+| Jev                   | TypeSafe         | A TypeSafe API key                           |
 
 A language model reads a batch of emails and writes back a category for each. A decision model is built to choose from a fixed list, and Sift asks it about one email at a time.
 
 ### Ollama
 
-The Ollama language model engine uses a model of about 20 GB unless you name another, so it needs a computer with plenty of memory:
+The default language model is `gemma4:e2b`. The download is between 5 and 8 GB, depending on your computer:
 
 ```sh
-ollama pull inkling-2-mini:26b-a5b-dflash2-nvfp4
+ollama pull gemma4:e2b
 ```
 
 The default decision model is `pplx-decider-flash:4b`, at about 6 GB:
