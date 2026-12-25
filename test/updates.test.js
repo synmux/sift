@@ -95,13 +95,16 @@ test("nothing is announced when Sift is up to date or cannot be updated", async 
     isUpdateAvailable: false,
     updateInfo: { version: "1.0.0" },
   };
+  // Collected, because the check would catch and log a failure thrown here.
+  const announced = [];
   for (const result of [null, upToDate])
     for (const installs of [true, false])
       await createUpdateCheck({
         updater: updaterFinding(() => result),
         installs,
-        announce: assert.fail,
+        announce: (version) => announced.push(version),
       })();
+  assert.deepEqual(announced, []);
 });
 
 test("a failed check or download is logged, and the next check still runs", async () => {
