@@ -1,5 +1,6 @@
 // Runs Sift from source, passing on any arguments.
 import { spawn } from "node:child_process";
+import { constants } from "node:os";
 import { appFolder, developmentElectron } from "./development-electron.js";
 
 const sift = spawn(
@@ -14,4 +15,7 @@ sift.once("error", (error) => {
 // Ctrl+C reaches Sift too. Stay until it has quit, and end as it did.
 for (const signal of /** @type {const} */ (["SIGINT", "SIGTERM"]))
   process.on(signal, () => sift.kill(signal));
-sift.once("exit", (code) => process.exit(code ?? 1));
+sift.once("exit", (code, signal) =>
+  // What a shell reports for a program that a signal ended.
+  process.exit(code ?? 128 + constants.signals[signal ?? "SIGTERM"]),
+);

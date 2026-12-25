@@ -10,9 +10,11 @@ import {
   cp,
   mkdir,
   mkdtemp,
+  readdir,
   readFile,
   rename,
   rm,
+  stat,
   writeFile,
 } from "node:fs/promises";
 import { join } from "node:path";
@@ -23,6 +25,9 @@ import { fileURLToPath } from "node:url";
  */
 const developmentId = "as.syn.sift.dev";
 const iconFile = "sift.icns";
+const draftPrefix = "draft-";
+/** Far longer than a copy takes, so an older draft is nobody's. */
+const abandonedAfterMs = 60 * 60 * 1000;
 
 /**
  * Wrap a PNG as a macOS icon, which is a list of images, each with a type.
@@ -74,6 +79,22 @@ const exists = (path) =>
   );
 
 /**
+ * Remove what is left of copies that were interrupted.
+ *
+ * @param {string} directory
+ */
+async function removeAbandonedDrafts(directory) {
+  for (const name of await readdir(directory)) {
+    if (!name.startsWith(draftPrefix)) continue;
+    const draft = join(directory, name);
+    // Another start may finish with its draft at any moment.
+    const details = await stat(draft).catch(() => null);
+    if (details && Date.now() - details.mtimeMs > abandonedAfterMs)
+      await rm(draft, { recursive: true, force: true });
+  }
+}
+
+/**
  * Copy Electron as `<name>.app`, unless there is already a copy made from the
  * same things.
  *
@@ -100,21 +121,23 @@ export async function brandElectron({
   version,
   icon,
 }) {
-  const [plist, png, recipe] = await Promise.all([
+  const [plist, binary, png, recipe] = await Promise.all([
     readFile(join(electronApp, "Contents", "Info.plist"), "utf8"),
+    readFile(join(electronApp, "Contents", "MacOS", "Electron")),
     readFile(icon),
     readFile(fileURLToPath(import.meta.url)),
   ]);
   const hash = createHash("sha256");
-  // Electron's own Info.plist holds its version.
-  for (const part of [plist, png, recipe, name, version])
+  // Electron's own Info.plist holds its version, but not its architecture.
+  for (const part of [plist, binary, png, recipe, name, version])
     hash.update(part).update("\0");
   const home = join(directory, hash.digest("hex").slice(0, 16));
   const executable = join(home, `${name}.app`, "Contents/MacOS/Electron");
   if (await exists(executable)) return executable;
 
   await mkdir(directory, { recursive: true });
-  const draft = await mkdtemp(join(directory, "draft-"));
+  await removeAbandonedDrafts(directory);
+  const draft = await mkdtemp(join(directory, draftPrefix));
   const contents = join(draft, `${name}.app`, "Contents");
   try {
     await cp(electronApp, join(draft, `${name}.app`), {

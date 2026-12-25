@@ -8,6 +8,7 @@ import {
   readlink,
   rm,
   symlink,
+  utimes,
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -158,6 +159,20 @@ suite("the development Electron's name and icon", () => {
     assert.equal(await readFile(executables[0], "utf8"), "the executable");
     // No draft is left behind.
     assert.equal((await readdir(options.directory)).length, 1);
+  });
+
+  test("an interrupted copy is cleared up, but not one under way", async (context) => {
+    const { options } = await setUp(context);
+    const abandoned = join(options.directory, "draft-old");
+    const current = join(options.directory, "draft-new");
+    await mkdir(abandoned, { recursive: true });
+    await mkdir(current);
+    const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    await utimes(abandoned, yesterday, yesterday);
+    await brandElectron(options);
+    const names = await readdir(options.directory);
+    assert.equal(names.includes("draft-old"), false);
+    assert.equal(names.includes("draft-new"), true);
   });
 
   test("a copy that fails leaves nothing that looks complete", async (context) => {

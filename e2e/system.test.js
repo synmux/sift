@@ -137,6 +137,7 @@ suite("Sift on the desktop", { concurrency: 3 }, () => {
     await chooseMenuItem(app, "AI Settings…");
     await settings.waitFor();
     // On macOS, the menu can open a window that has yet to choose its screen.
+    const loaded = page.waitForEvent("load");
     await app.evaluate(({ BrowserWindow, Menu }) => {
       BrowserWindow.getAllWindows()[0].reload();
       Menu.getApplicationMenu()
@@ -144,7 +145,7 @@ suite("Sift on the desktop", { concurrency: 3 }, () => {
         .find(({ label }) => label === "AI Settings…")
         .click();
     });
-    await page.waitForEvent("load");
+    await loaded;
     await settings.waitFor();
     assert.deepEqual(faults, []);
   });
