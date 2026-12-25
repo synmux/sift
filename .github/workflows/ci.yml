@@ -66,6 +66,24 @@ jobs:
             codesign --verify --deep --strict "$volume/Sift.app"
             hdiutil detach "$volume"
           done
+      - name: TEMPORARY screenshot of the disk image
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p shots
+          for theme in light dark; do
+            osascript -e "tell application \"System Events\" to tell appearance preferences to set dark mode to $([ $theme = dark ] && echo true || echo false)" || defaults write -g AppleInterfaceStyle Dark
+            hdiutil attach dist/Sift-*-mac-arm64.dmg
+            open "/Volumes/Sift 1.0.0-arm64" ; sleep 8
+            screencapture -x shots/$theme.png || true
+            osascript -e 'tell application "Finder" to close every window' || true
+            hdiutil detach "/Volumes/Sift 1.0.0-arm64"
+          done
+      - if: runner.os == 'macOS'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: shots
+          path: shots
+          retention-days: 1
       # Uploaded as they are, each under its own file name, not in a zip.
       # 90 days is the longest that GitHub keeps files for a public repository.
       - name: Offer the build for download
