@@ -236,7 +236,9 @@ const githubBots = ["github", "copilot"];
  * @returns {GitHubNotice | null}
  */
 function readGitHubNotice(message, email) {
-  // Anyone can add the headers. Gmail checks that this address is GitHub's own.
+  // Anyone can add the headers, or forge this address. GitHub asks mail services
+  // to treat forgeries as spam, and Sift loads only the inbox. One that got
+  // through could gain only a wrong category.
   if (email !== githubSender) return null;
   const login = (name) => header(message, name).trim().toLowerCase();
   const reasons = header(message, "X-GitHub-Reason")

@@ -11,7 +11,11 @@ import { createFormatter } from "../src/core/logging.js";
 import { normalize } from "../src/core/mail.js";
 import { createMockMailbox } from "../src/core/mailbox-mock.js";
 import { createMemoryStore, createStores } from "../src/core/stores.js";
-import { categories, readAnswer } from "../src/sorting/categories.js";
+import {
+  categories,
+  describeEmail,
+  readAnswer,
+} from "../src/sorting/categories.js";
 import { createClaude } from "../src/sorting/claude.js";
 import { createDecider } from "../src/sorting/decision.js";
 import { createJev, jevModel } from "../src/sorting/jev.js";
@@ -701,6 +705,8 @@ suite("sorting", () => {
       }).slot("sorting"),
       cipher: createTestCipher(),
     });
+    const own = githubInbox.find(({ kind }) => kind === "own activity");
+    assert.ok(own);
     for (const use of [useClaude, useJev]) {
       const { provider } = use;
       await (await start()).configure(use, account);
@@ -713,8 +719,14 @@ suite("sorting", () => {
       ]) {
         await keyStore.save({ ...credentials, agreed });
         const sorter = await start();
-        const { problem } = sorter.sort(mailbox, messages, { account });
-        assert.equal(problem?.code, `${provider}_consent_needed`);
+        const waiting = sorter.sort(mailbox, [...messages, own.message], {
+          account,
+        });
+        assert.equal(waiting.problem?.code, `${provider}_consent_needed`);
+        // Sift sorts this one itself, so it needs nobody's agreement.
+        assert.deepEqual(waiting.categories, {
+          [own.message.id]: "notification",
+        });
         // Agreeing again, with nothing else changed, is enough.
         await sorter.configure(use, account);
         assert.equal(
@@ -1099,31 +1111,32 @@ suite("sorting", () => {
 
   test("the reader's own GitHub activity is sorted without a model", async (context) => {
     const inbox = githubInbox.map(({ message }) => message);
-    const own = githubInbox
-      .filter(({ kind }) => kind === "own activity")
-      .map(({ message }) => message.id);
-    /** How many emails the engine was asked about, over every request. */
-    const askedAbout = (models) =>
-      models.prompts.reduce(
-        (total, { to, body }) =>
-          total +
-          (to === "claude"
-            ? JSON.parse(body.messages[0].content).length
-            : to === "ollama"
-              ? JSON.parse(body.messages[1].content).length
-              : 1),
-        0,
-      );
+    const isOwn = ({ kind }) => kind === "own activity";
+    const own = githubInbox.filter(isOwn).map(({ message }) => message.id);
+    /** What the engine should be told about some emails, in any order. */
+    const previewsOf = (emails) =>
+      emails
+        .map(({ message }) => describeEmail(normalize(message)).preview)
+        .sort();
+    /** The previews that the engine was sent since the last time. */
+    const takePreviews = (models) =>
+      models.prompts
+        .splice(0)
+        .flatMap(({ body }) =>
+          body.state ? [body.state] : JSON.parse(body.messages.at(-1).content),
+        )
+        .map(({ preview }) => preview)
+        .sort();
+    const others = previewsOf(githubInbox.filter((email) => !isOwn(email)));
     for (const use of [useOllama, useDecision, useClaude, useJev]) {
       const { models, start, settle } = await install(context);
       const sorter = await start({ use });
       const { categories: given, sorted } = await settle(sorter, inbox);
       assert.equal(sorted, inbox.length, use.provider);
-      assert.equal(askedAbout(models), inbox.length - own.length, use.provider);
+      assert.deepEqual(takePreviews(models), others, use.provider);
       for (const id of own) assert.equal(given[id], "notification");
 
       // The reader's own rules may be about these, so a model reads them.
-      const before = askedAbout(models);
       models.decide = () => "bulk";
       models.answer = (emails) =>
         JSON.stringify(
@@ -1134,7 +1147,11 @@ suite("sorting", () => {
         account,
       );
       const again = await settle(sorter, inbox);
-      assert.equal(askedAbout(models) - before, inbox.length, use.provider);
+      assert.deepEqual(
+        takePreviews(models),
+        previewsOf(githubInbox),
+        use.provider,
+      );
       for (const id of own) assert.equal(again.categories[id], "bulk");
     }
   });
