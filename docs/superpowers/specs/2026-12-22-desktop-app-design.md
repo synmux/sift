@@ -4,7 +4,7 @@
 >
 > What has changed since:
 >
-> - Sift uses Electron 46, not 45.
+> - Sift uses Electron 46, not 45, and Node 26, not 24.
 > - Settings and encrypted secrets are in electron-store files, not files of their own. The theme is there too, not in `localStorage`. See [the storage design](2026-12-24-storage-and-sorting-engines-design.md).
 > - The sign-in screen asks for the client file before the Gmail API.
 > - Sorting can send mail to Claude or Jev if the user agrees, so mail no longer always stays on the device.
