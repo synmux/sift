@@ -20,7 +20,7 @@ const fullName = (model) =>
  * How Ollama refuses a request that it cannot take, such as one longer than
  * the model's context window.
  */
-const refusedAlone = new Set([400, 413]);
+const refusals = new Set([400, 413]);
 
 /** What to tell the user when a model cannot do what is asked of it. */
 const unfitCodes = /** @type {const} */ ({
@@ -39,11 +39,11 @@ export function createOllamaCalls({ fetcher }) {
    * @param {AbortSignal} signal
    * @param {object} [body] Sent with a POST. Without one, this is a GET.
    * @param {object} [options]
-   * @param {boolean} [options.oneEmail] Whether the request is about one email
-   *   alone. If so, a refusal of the request itself, or a body that isn't
-   *   JSON, gives null instead of stopping the run.
+   * @param {string} [options.about] What the request is about, for the logs,
+   *   if the run can go on without its answer. If so, a refusal of the request
+   *   itself, or a body that isn't JSON, gives null instead of stopping the run.
    */
-  async function call(path, signal, body, { oneEmail = false } = {}) {
+  async function call(path, signal, body, { about } = {}) {
     try {
       const response = await fetcher.tracedFetch(
         `${ollamaAddress}${path}`,
@@ -60,8 +60,9 @@ export function createOllamaCalls({ fetcher }) {
       );
       // An error's body can repeat what it was sent, so it is never read.
       if (!response.ok) await response.body?.cancel().catch(() => {});
-      if (oneEmail && refusedAlone.has(response.status)) {
-        log.sorting.warning("Ollama refused one email: {status}", {
+      if (about && refusals.has(response.status)) {
+        log.sorting.warning("Ollama refused {about}: {status}", {
+          about,
           status: response.status,
         });
         return null;
@@ -69,8 +70,10 @@ export function createOllamaCalls({ fetcher }) {
       if (response.status === 404) throw sortingError("model_missing");
       if (!response.ok) throw sortingError("ollama_failed");
       return await response.json().catch((error) => {
-        if (!oneEmail || !(error instanceof SyntaxError)) throw error;
-        log.sorting.warning("Ollama's answer about one email was unreadable");
+        if (!about || !(error instanceof SyntaxError)) throw error;
+        log.sorting.warning("Ollama's answer about {about} was unreadable", {
+          about,
+        });
         return null;
       });
     } catch (error) {
@@ -118,7 +121,7 @@ export function createOllamaChat({ fetcher }) {
     batchSize: 10,
     async ask(messages, { model, preferences, signal }) {
       await requireLocal(model, "completion", signal);
-      const { message } = await call("/api/chat", signal, {
+      const request = {
         model,
         stream: false,
         // Thinking takes over ten times as long, for the same answers.
@@ -129,8 +132,13 @@ export function createOllamaChat({ fetcher }) {
           { role: "system", content: instructionsFor(preferences) },
           { role: "user", content: describeMail(messages) },
         ],
+      };
+      // Together, long emails can exceed the context window. Without an answer,
+      // the sorter asks about each alone, and gives up if none gets one.
+      const reply = await call("/api/chat", signal, request, {
+        about: messages.length > 1 ? "several emails" : "one email",
       });
-      return readAnswer(message?.content ?? "", messages.length);
+      return readAnswer(reply?.message?.content ?? "", messages.length);
     },
   };
 }
@@ -148,7 +156,7 @@ export function createOllamaDecision({ fetcher }) {
   const concurrency = 1;
   const decide = createDecider({
     send: (request, signal) =>
-      call("/v1/systemone", signal, request, { oneEmail: true }),
+      call("/v1/systemone", signal, request, { about: "one email" }),
     concurrency,
   });
   return {

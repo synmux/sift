@@ -130,12 +130,22 @@ export function createSession({
         // A load can outlast the session it belongs to.
         if (workspace !== opened) return;
         log.oauth.warning("Google ended the session: {code}", { code });
-        await leave();
+        const leaving = leave();
+        // Now, as a new sign-in could start while the change is being saved.
         notice = signInNotice(
           refusedClientCodes.includes(code)
             ? "client_refused"
             : "session_expired",
         );
+        try {
+          await leaving;
+        } catch (error) {
+          // The session is over even so. The token left on disk is refused
+          // again at the next start.
+          log.oauth.error("Could not save that the session ended: {code}", {
+            code: error.code ?? error.name,
+          });
+        }
       },
     });
     const opened = createWorkspace(
@@ -200,6 +210,7 @@ export function createSession({
         verifier,
         redirectUri,
       });
+      stopIfCancelled();
       const { refreshToken } = tokens;
       if (!refreshToken || !tokens.scope?.split(" ").includes(gmailScope))
         throw signInError("scope_missing");

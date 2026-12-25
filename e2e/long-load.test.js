@@ -188,6 +188,21 @@ suite("while a long inbox loads", { concurrency: 3 }, () => {
     assert.equal(await page.getByText("don’t send it again").count(), 0);
   });
 
+  test("a warning about a sent unsubscribe outlasts a session that ends next", async (context) => {
+    const { page, google, finish } = await openHalfLoaded(context, {
+      refused: "/messages/batchModify",
+    });
+    await finish();
+    await page.keyboard.press("u");
+    await page.getByText("Unsubscribe and archive 20 messages").waitFor();
+    await page.keyboard.press("Enter");
+    await page.getByText("don’t send it again").waitFor();
+    await google({ expired: true });
+    await page.keyboard.press("r");
+    await page.getByText("Google ended this session").waitFor();
+    await page.getByText("don’t send it again").waitFor();
+  });
+
   test("the page waits for an unsubscribe before it asks for sign-in", async (context) => {
     const { app, page, google } = await openHalfLoaded(context);
     // The answer to the action comes later than any other.

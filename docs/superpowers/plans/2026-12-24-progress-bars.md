@@ -1,5 +1,7 @@
 # Progress bars: implementation plan
 
+> **Status on 25 December 2026:** built, and merged to `main` on 24 December. This is a record, not work to carry out.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Show how far loading and sorting have got, and when each has finished, in a row below the header.

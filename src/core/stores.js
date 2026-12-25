@@ -43,8 +43,9 @@ export function createStores({ openStore }) {
   const rewritten = new Set();
 
   /**
-   * What to make of each file when it is not JSON. Whoever wrote the settings
-   * may have turned sorting off, so they must not read as merely absent.
+   * What to make of each file when it is not a JSON object. Whoever wrote the
+   * settings may have turned sorting off, so they must not read as merely
+   * absent.
    */
   const whenDamaged = {
     preferences: () => ({ sorting: null }),
@@ -62,13 +63,18 @@ export function createStores({ openStore }) {
         configFileMode: 0o600,
         clearInvalidConfig: false,
         deserialize(text) {
+          let contents;
           try {
             // An editor may have left a byte order mark, which is not damage.
-            return JSON.parse(text.replace(/^\uFEFF/, ""));
+            contents = JSON.parse(text.replace(/^\uFEFF/, ""));
           } catch (error) {
             if (error.name !== "SyntaxError") throw error;
-            return whenDamaged[name]();
           }
+          const isObject =
+            typeof contents === "object" &&
+            contents !== null &&
+            !Array.isArray(contents);
+          return isObject ? contents : whenDamaged[name]();
         },
       });
       opened.set(name, store);

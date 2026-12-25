@@ -129,8 +129,9 @@ export function createApi({ getWorkspace, assets, routes: extraRoutes }) {
         // Only our own status errors carry a code meant for the page.
         {
           error: error.message,
-          ...(error.status &&
-            error.code && { code: error.code, mustShow: error.mustShow }),
+          ...(error.status && error.code && { code: error.code }),
+          // What was already done matters, whatever the error came from.
+          ...(error.mustShow && { mustShow: true }),
         },
         error.status || 502,
       );

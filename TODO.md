@@ -57,7 +57,7 @@ leverage. S/M/L is the rough effort.
       already tested by `test/view.test.js`) and cover them, before the refactor
       below.
 - [ ] **Run the open gate in the desktop plan** (S).
-      `docs/superpowers/plans/2026-12-22-desktop-app.md:89` still has the
+      `docs/superpowers/plans/2026-12-22-desktop-app.md:99` still has the
       unticked gate "sign in with a real Personal mode client". Run it, then tick
       it, or record why it doesn't apply.
 
