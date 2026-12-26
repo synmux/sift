@@ -12,6 +12,17 @@ const messages = {
     "That Ollama model only makes decisions. Choose it as an Ollama decision model instead.",
   model_not_decision:
     "That Ollama model can’t make decisions. Choose a decision model, such as pplx-decider-flash:4b.",
+  lm_studio_offline: "LM Studio isn’t open. Open or install it, then refresh.",
+  lm_studio_failed:
+    "LM Studio couldn’t sort your mail. Its own logs may say why.",
+  lm_studio_locked:
+    "LM Studio wants an API token, which Sift can’t give it. Turn off Require Authentication in its server settings, then refresh.",
+  lm_studio_model_missing:
+    "LM Studio doesn’t have this model. Download it, or choose another, then refresh.",
+  lm_studio_model_remote:
+    "That LM Studio model is on another of your devices. Choose one that is on this computer.",
+  lm_studio_model_not_chat:
+    "That LM Studio model can’t sort mail. Choose a language model, such as google/gemma-4-e4b-qat.",
   claude_key_missing: "Add a Claude API key first.",
   claude_key_invalid: "That doesn’t look like a Claude API key.",
   claude_key_refused:

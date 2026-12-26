@@ -147,6 +147,7 @@ export async function showSortingSettings({ close, saved, failed }) {
       <label class="choice"><input type="radio" name="provider" value="off"> Off</label>
       <label class="choice"><input type="radio" name="provider" value="ollamaChat"> Ollama language model, on this computer</label>
       <label class="choice"><input type="radio" name="provider" value="ollamaDecision"> Ollama decision model, on this computer</label>
+      <label class="choice"><input type="radio" name="provider" value="lmStudioChat"> LM Studio language model, on this computer</label>
       <label class="choice"><input type="radio" name="provider" value="claude"> Claude, from Anthropic</label>
       <label class="choice"><input type="radio" name="provider" value="jev"> Jev, from TypeSafe</label>
     </fieldset>
@@ -162,6 +163,10 @@ export async function showSortingSettings({ close, saved, failed }) {
     </div>
     <div data-provider="ollamaDecision">
       <label>Decision model <input name="ollamaDecisionModel" spellcheck="false" autocomplete="off"></label>
+      <p>Your mail stays on this computer.</p>
+    </div>
+    <div data-provider="lmStudioChat">
+      <label>LM Studio model <input name="lmStudioChatModel" spellcheck="false" autocomplete="off"></label>
       <p>Your mail stays on this computer.</p>
     </div>
     <div data-provider="claude">
@@ -191,6 +196,7 @@ export async function showSortingSettings({ close, saved, failed }) {
     "preferences",
     "ollamaChatModel",
     "ollamaDecisionModel",
+    "lmStudioChatModel",
     "claudeModel",
   ])
     fields[name].value = settings[name];
@@ -252,6 +258,7 @@ export async function showSortingSettings({ close, saved, failed }) {
       provider,
       ollamaChatModel,
       ollamaDecisionModel,
+      lmStudioChatModel,
       claudeModel,
       claudeKey,
       jevKey,
@@ -265,6 +272,7 @@ export async function showSortingSettings({ close, saved, failed }) {
         provider: isOff ? settings.provider : provider,
         ollamaChatModel: String(ollamaChatModel).trim(),
         ollamaDecisionModel: String(ollamaDecisionModel).trim(),
+        lmStudioChatModel: String(lmStudioChatModel).trim(),
         claudeModel,
         preferences: fields.preferences.value,
         // Every key is sent, even for a provider not chosen, so none is lost.

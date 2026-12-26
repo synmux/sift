@@ -18,6 +18,7 @@ import {
 import { createStores } from "../core/stores.js";
 import { createClaude } from "../sorting/claude.js";
 import { createJev } from "../sorting/jev.js";
+import { createLmStudioChat } from "../sorting/lm-studio.js";
 import { createOllamaChat, createOllamaDecision } from "../sorting/ollama.js";
 import { createSettingsStore } from "../sorting/settings.js";
 import { createSorter } from "../sorting/sorter.js";
@@ -92,6 +93,7 @@ async function start() {
     providers: {
       ollamaChat: createOllamaChat({ fetcher }),
       ollamaDecision: createOllamaDecision({ fetcher }),
+      lmStudioChat: createLmStudioChat({ fetcher }),
       claude: createClaude({ fetcher }),
       jev: createJev({ fetcher }),
     },

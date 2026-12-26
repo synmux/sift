@@ -4,9 +4,10 @@ import { claudeModels } from "./claude.js";
 /**
  * @typedef {object} SortingSettings
  * @property {boolean} enabled
- * @property {"ollamaChat" | "ollamaDecision" | "claude" | "jev"} provider
+ * @property {"ollamaChat" | "ollamaDecision" | "lmStudioChat" | "claude" | "jev"} provider
  * @property {string} ollamaChatModel
  * @property {string} ollamaDecisionModel
+ * @property {string} lmStudioChatModel
  * @property {keyof typeof claudeModels} claudeModel
  * @property {string} preferences The user's own rules about their mail, in
  *   plain words, or nothing.
@@ -21,11 +22,16 @@ export const defaultSettings = {
   provider: "ollamaChat",
   ollamaChatModel: "gemma4:e4b-it-qat",
   ollamaDecisionModel: "pplx-decider-flash:4b",
+  // The same model as Ollama's, by LM Studio's name for it.
+  lmStudioChatModel: "google/gemma-4-e4b-qat",
   claudeModel: "haiku",
   preferences: "",
 };
 
-/** Whether `name` could name an Ollama model, as `name:tag` or a path. */
+/**
+ * Whether `name` could name a model on this computer: `name:tag` or a path for
+ * Ollama, and `publisher/name`, perhaps with `@variant`, for LM Studio.
+ */
 const isModelName = (name) =>
   typeof name === "string" && /^[\w.:/@-]{1,200}$/.test(name);
 
@@ -41,13 +47,17 @@ export function parseSettings(value) {
     provider,
     ollamaChatModel,
     ollamaDecisionModel,
+    lmStudioChatModel,
     claudeModel,
     preferences,
   } = value ?? {};
   return typeof enabled === "boolean" &&
-    ["ollamaChat", "ollamaDecision", "claude", "jev"].includes(provider) &&
+    ["ollamaChat", "ollamaDecision", "lmStudioChat", "claude", "jev"].includes(
+      provider,
+    ) &&
     isModelName(ollamaChatModel) &&
     isModelName(ollamaDecisionModel) &&
+    isModelName(lmStudioChatModel) &&
     Object.hasOwn(claudeModels, claudeModel) &&
     typeof preferences === "string" &&
     preferences.length <= maxPreferences
@@ -56,6 +66,7 @@ export function parseSettings(value) {
         provider,
         ollamaChatModel,
         ollamaDecisionModel,
+        lmStudioChatModel,
         claudeModel,
         preferences,
       }
@@ -74,7 +85,10 @@ export function createSettingsStore(section) {
     async load() {
       const value = section.read();
       if (value === undefined) return defaultSettings;
-      const settings = parseSettings(value);
+      // Settings saved before Sift knew LM Studio don't name a model for it.
+      // Calling them damaged would lose the user's preferences.
+      const { lmStudioChatModel } = defaultSettings;
+      const settings = parseSettings({ lmStudioChatModel, ...value });
       if (settings) return settings;
       // Whoever wrote the settings may have turned sorting off, so stay off.
       log.sorting.warning("The sorting settings are damaged; sorting is off");

@@ -19,6 +19,7 @@ import {
 import { createClaude } from "../src/sorting/claude.js";
 import { createDecider } from "../src/sorting/decision.js";
 import { createJev, jevModel } from "../src/sorting/jev.js";
+import { createLmStudioChat } from "../src/sorting/lm-studio.js";
 import {
   createOllamaCalls,
   createOllamaChat,
@@ -46,6 +47,7 @@ const account = "me@example.com";
 /** Sorting turned on, with an Ollama language model. */
 const useOllama = { ...defaultSettings, enabled: true };
 const useDecision = { ...useOllama, provider: "ollamaDecision" };
+const useLmStudio = { ...useOllama, provider: "lmStudioChat" };
 const useClaude = {
   ...useOllama,
   provider: "claude",
@@ -104,6 +106,7 @@ async function install(context, cipher = createTestCipher()) {
   context.after(() => rm(directory, { recursive: true, maxRetries: 5 }));
   const models = createFakeModels();
   models.ollama = true;
+  models.lmStudio = true;
   // Retries happen at once, so that tests of them stay quick.
   const fetcher = createFetcher({ fetch: models.fetch, sleep: async () => {} });
   const mailbox = createMockMailbox();
@@ -142,6 +145,10 @@ async function install(context, cipher = createTestCipher()) {
         providers: {
           ollamaChat: createOllamaChat({ fetcher }),
           ollamaDecision: createOllamaDecision({ fetcher }),
+          lmStudioChat: createLmStudioChat({
+            fetcher,
+            connect: models.connectToLmStudio,
+          }),
           claude: createClaude({ fetcher }),
           jev: createJev({ fetcher }),
           ...providers,
@@ -1128,7 +1135,13 @@ suite("sorting", () => {
         .map(({ preview }) => preview)
         .sort();
     const others = previewsOf(githubInbox.filter((email) => !isOwn(email)));
-    for (const use of [useOllama, useDecision, useClaude, useJev]) {
+    for (const use of [
+      useOllama,
+      useDecision,
+      useLmStudio,
+      useClaude,
+      useJev,
+    ]) {
       const { models, start, settle } = await install(context);
       const sorter = await start({ use });
       const { categories: given, sorted } = await settle(sorter, inbox);
@@ -1386,7 +1399,13 @@ suite("sorting", () => {
   test("preferences reach every engine, and changing them sorts again", async (context) => {
     const preferences = "Emails from dependabot are never important.";
     const changed = "Anything from my bank is important.";
-    for (const use of [useOllama, useDecision, useClaude, useJev]) {
+    for (const use of [
+      useOllama,
+      useDecision,
+      useLmStudio,
+      useClaude,
+      useJev,
+    ]) {
       const { models, start, settle } = await install(context);
       const sorter = await start();
       /** Save some preferences, sort, and return what was newly sent. */
@@ -1400,7 +1419,7 @@ suite("sorting", () => {
       const carries = (sent, text) => {
         assert.ok(sent.length > 0, use.provider);
         for (const { to, body } of sent)
-          if (to === "ollama" || to === "claude") {
+          if (["ollama", "lm-studio", "claude"].includes(to)) {
             const system =
               to === "claude" ? body.system : body.messages[0].content;
             assert.ok(
@@ -1445,6 +1464,31 @@ suite("sorting", () => {
     }
   });
 
+  test("settings saved before Sift knew LM Studio are kept", async (context) => {
+    const { start } = await install(context);
+    const { lmStudioChatModel, ...older } = {
+      ...useDecision,
+      preferences: "Emails from dependabot are never important.",
+    };
+    const sorter = await start({
+      settingsSection: (section) => ({ ...section, read: () => older }),
+    });
+    const { enabled, provider, preferences, ...rest } = await sorter.describe();
+    assert.deepEqual(
+      { enabled, provider, preferences },
+      {
+        enabled: true,
+        provider: "ollamaDecision",
+        preferences: older.preferences,
+      },
+    );
+    assert.equal(rest.lmStudioChatModel, lmStudioChatModel);
+    // From the page, though, every setting has to be there.
+    await assert.rejects(sorter.configure(older, account), {
+      code: "settings_invalid",
+    });
+  });
+
   test("preferences are kept, up to 2,000 characters", async (context) => {
     const { start } = await install(context);
     const sorter = await start();
@@ -1479,6 +1523,19 @@ suite("sorting", () => {
       await sorter.configure(use({ ...useDecision, enabled: false }), account);
       await sorter.configure(use(useDecision), account);
       await settle(sorter);
+      await sorter.configure(use(useLmStudio), account);
+      await settle(sorter);
+      // LM Studio's errors can repeat what they were sent, too.
+      for (const tokens of [9000, 300]) {
+        models.tokensOf = () => tokens;
+        models.lmStudioErrorOf = () => new Error(`No: ${preferences}`);
+        await sorter.configure(
+          use({ ...useLmStudio, enabled: false }),
+          account,
+        );
+        await sorter.configure(use(useLmStudio), account);
+        await settle(sorter);
+      }
       await sorter.configure(use(useClaude), account);
       await settle(sorter);
       models.claudeStatus = 401;
@@ -1499,6 +1556,9 @@ suite("sorting", () => {
       const text = capture.records.map(recordText).join("\n");
       assert.match(text, /Sorted 10 messages/);
       assert.match(text, /Ollama refused one email: 400/);
+      assert.match(text, /LM Studio refused one email: too long/);
+      assert.match(text, /LM Studio failed while sorting/);
+      assert.match(text, /Sorting stopped: lm_studio_failed/);
       assert.match(text, /Sorting stopped: claude_key_refused/);
       assert.match(text, /Jev refused one email: 422/);
       assert.match(text, /Sorting stopped: jev_key_refused/);

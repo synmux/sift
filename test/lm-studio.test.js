@@ -1,0 +1,187 @@
+import { suite, test } from "node:test";
+import assert from "node:assert/strict";
+import { createFetcher } from "../src/core/http.js";
+import { normalize } from "../src/core/mail.js";
+import { createMockMailbox } from "../src/core/mailbox-mock.js";
+import { answerSchema } from "../src/sorting/categories.js";
+import { createLmStudioChat, lmStudioPorts } from "../src/sorting/lm-studio.js";
+import { defaultSettings } from "../src/sorting/settings.js";
+import { createFakeModels } from "./fake-models.js";
+
+const model = defaultSettings.lmStudioChatModel;
+const { messages } = await createMockMailbox().unread();
+const emails = messages.slice(0, 3).map(normalize);
+
+/** LM Studio, open, and an engine that uses it. */
+function open() {
+  const models = createFakeModels();
+  models.lmStudio = true;
+  models.answer = (asked) =>
+    JSON.stringify(
+      Object.fromEntries(asked.map(({ number }) => [number, "receipt"])),
+    );
+  const usage = [];
+  const { ask } = createLmStudioChat({
+    fetcher: createFetcher({ fetch: models.fetch }),
+    connect: models.connectToLmStudio,
+    onAnswer: (each) => usage.push(each),
+  });
+  return {
+    models,
+    usage,
+    /** @param {Partial<import("../src/sorting/sorter.js").AskOptions>} [options] */
+    ask: (options) =>
+      ask(emails, {
+        model,
+        preferences: "",
+        signal: new AbortController().signal,
+        ...options,
+      }),
+  };
+}
+
+suite("LM Studio", () => {
+  test("a language model on this computer answers in JSON, without thinking", async () => {
+    const { models, usage, ask } = open();
+    assert.deepEqual(await ask(), ["receipt", "receipt", "receipt"]);
+    const [{ body, to }, ...others] = models.prompts;
+    assert.equal(to, "lm-studio");
+    assert.deepEqual(others, []);
+    assert.equal(body.model, "google/gemma-4-e4b-qat");
+    assert.equal(body.enableThinking, false);
+    assert.equal(body.temperature, 0);
+    assert.deepEqual(body.structured, {
+      type: "json",
+      jsonSchema: answerSchema(emails.length),
+    });
+    const [{ milliseconds, ...rest }] = usage;
+    assert.ok(milliseconds >= 0);
+    assert.deepEqual(rest, { model, emails: 3, input: 300, output: 50 });
+    assert.equal(models.lmStudioConnections, 0, "the connection is closed");
+  });
+
+  test("a model is only ever asked for on this computer", async () => {
+    const { models, ask } = open();
+    const [here] = models.downloaded;
+    // LM Link lists the same model on another device, before this one's.
+    models.downloaded = [{ ...here, deviceIdentifier: "other" }, here];
+    await ask();
+    const [{ address, modelKey, options }] = models.loads;
+    assert.equal(address, `ws://127.0.0.1:${lmStudioPorts[0]}`);
+    assert.equal(modelKey, model);
+    assert.equal(options.deviceIdentifier, null);
+    assert.equal(options.config.contextLength, 8192);
+    assert.ok(options.ttl > 0, "it doesn't stay in memory for ever");
+  });
+
+  test("no mail goes to a model on another device", async () => {
+    const { models, ask } = open();
+    const [here] = models.downloaded;
+    models.downloaded = [{ ...here, deviceIdentifier: "other" }];
+    await assert.rejects(ask(), { code: "lm_studio_model_remote" });
+    assert.deepEqual(models.loads, []);
+    // Even if LM Studio does what it was asked not to.
+    models.downloaded = [here];
+    models.loadedOn = "other";
+    await assert.rejects(ask(), { code: "lm_studio_model_remote" });
+    assert.deepEqual(models.prompts, []);
+    assert.equal(models.lmStudioConnections, 0);
+  });
+
+  test("a model that can't sort mail is refused, and so is a missing one", async () => {
+    const { models, ask } = open();
+    await assert.rejects(ask({ model: "someone/else" }), {
+      code: "lm_studio_model_missing",
+    });
+    const [here] = models.downloaded;
+    for (const type of ["embedding", "decision"]) {
+      models.downloaded = [{ ...here, type }];
+      await assert.rejects(ask(), { code: "lm_studio_model_not_chat" });
+    }
+    assert.deepEqual(models.loads, []);
+    assert.deepEqual(models.prompts, []);
+  });
+
+  test("a variant of a model can be named", async () => {
+    const { models, ask } = open();
+    await ask({ model: `${model}@q4_0` });
+    assert.equal(models.loads[0].modelKey, `${model}@q4_0`);
+  });
+
+  test("LM Studio is found on any of its ports, past other programs", async () => {
+    const { models, ask } = open();
+    models.lmStudioPort = lmStudioPorts[2];
+    const [first, second] = lmStudioPorts.map(String);
+    const { ask: askPast } = createLmStudioChat({
+      fetcher: createFetcher({
+        fetch: async (address, options) => {
+          const { port } = new URL(address);
+          if (port === first) return new Response("<h1>Not here</h1>");
+          if (port === second) return Response.json(null, { status: 404 });
+          return models.fetch(address, options);
+        },
+      }),
+      connect: models.connectToLmStudio,
+    });
+    const { signal } = new AbortController();
+    await askPast(emails, { model, preferences: "", signal });
+    assert.equal(models.loads[0].address, `ws://127.0.0.1:${lmStudioPorts[2]}`);
+    models.lmStudio = false;
+    await assert.rejects(ask(), { code: "lm_studio_offline" });
+  });
+
+  test("an answer that LM Studio takes for thinking still counts", async () => {
+    const { models, ask } = open();
+    models.answersAsThinking = true;
+    assert.deepEqual(await ask(), ["receipt", "receipt", "receipt"]);
+  });
+
+  test("emails too long for the model get no answer, and other failures stop the run", async () => {
+    const { models, usage, ask } = open();
+    models.tokensOf = () => 9000;
+    assert.deepEqual(await ask(), [null, null, null]);
+    assert.deepEqual(usage, []);
+    models.tokensOf = () => 300;
+    models.lmStudioErrorOf = () => new Error("The model has crashed");
+    await assert.rejects(ask(), { code: "lm_studio_failed" });
+    assert.equal(models.lmStudioConnections, 0);
+  });
+
+  test("LM Studio's wish for an API token has a message of its own", async () => {
+    const { signal } = new AbortController();
+    const models = createFakeModels();
+    models.lmStudio = true;
+    const { ask } = createLmStudioChat({
+      fetcher: createFetcher({ fetch: models.fetch }),
+      connect: (address) => ({
+        ...models.connectToLmStudio(address),
+        system: {
+          // As SDK 2.1.0 words it.
+          listDownloadedModels: async () => {
+            throw new Error("Failed to authenticate: Invalid passkey");
+          },
+        },
+      }),
+    });
+    await assert.rejects(ask(emails, { model, preferences: "", signal }), {
+      code: "lm_studio_locked",
+    });
+  });
+
+  test("stopping doesn't wait for LM Studio, and is not a failure", async () => {
+    const { models, ask } = open();
+    const stopping = new AbortController();
+    const reason = new Error("stopped on purpose");
+    // It never answers, even though it was told to stop.
+    models.answer = () => {
+      stopping.abort(reason);
+      return new Promise(() => {});
+    };
+    await assert.rejects(ask({ signal: stopping.signal }), reason);
+    // Once stopped, nothing more is asked.
+    const loads = models.loads.length;
+    await assert.rejects(ask({ signal: stopping.signal }), reason);
+    assert.equal(models.loads.length, loads);
+    assert.equal(models.prompts.length, 1);
+  });
+});

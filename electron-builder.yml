@@ -10,8 +10,9 @@ files:
   - src/**
   - ui/**
   - "!src/dev-server.js"
-  # The SDK's TypeScript source, which nothing runs.
+  # TypeScript source, which nothing runs.
   - "!node_modules/@anthropic-ai/sdk/src/**"
+  - "!node_modules/zod/src/**"
   # Present only in builds that ship a Google sign-in of their own. Without it,
   # electron-builder warns and carries on, and users bring their own.
   - from: build

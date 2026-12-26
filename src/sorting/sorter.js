@@ -190,6 +190,7 @@ const maxUselessAnswers = 5;
 const modelOf = {
   ollamaChat: (settings) => settings.ollamaChatModel,
   ollamaDecision: (settings) => settings.ollamaDecisionModel,
+  lmStudioChat: (settings) => settings.lmStudioChatModel,
   claude: (settings) => settings.claudeModel,
   jev: () => jevModel,
 };

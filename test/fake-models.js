@@ -1,4 +1,5 @@
-// Test support only: Ollama, the Claude API and TypeSafe, in memory.
+// Test support only: Ollama, LM Studio, the Claude API and TypeSafe, in memory.
+import { lmStudioPorts } from "../src/sorting/lm-studio.js";
 import { defaultSettings } from "../src/sorting/settings.js";
 
 const json = (data, status = 200) => Response.json(data, { status });
@@ -54,6 +55,48 @@ export function createFakeModels() {
      * @type {(emails: { subject: string }[]) => number}
      */
     chatStatusOf: () => 200,
+    /** Whether LM Studio is open. */
+    lmStudio: false,
+    /** The port that LM Studio listens on. */
+    lmStudioPort: lmStudioPorts[0],
+    /**
+     * What LM Studio lists: the models on this computer, and those that LM Link
+     * reaches on the user's other devices.
+     *
+     * @type {{ type: string, modelKey: string, variants?: string[], deviceIdentifier: string | null }[]}
+     */
+    downloaded: [
+      {
+        type: "llm",
+        modelKey: defaultSettings.lmStudioChatModel,
+        variants: [`${defaultSettings.lmStudioChatModel}@q4_0`],
+        deviceIdentifier: null,
+      },
+    ],
+    /**
+     * Where LM Studio loads a model, whatever it was asked.
+     *
+     * @type {string | null}
+     */
+    loadedOn: null,
+    /** Every request to LM Studio for a model. */
+    loads: [],
+    /** How many connections to LM Studio nobody has closed. */
+    lmStudioConnections: 0,
+    /**
+     * How LM Studio fails at a conversation about some emails, if it does.
+     *
+     * @type {(emails: { subject: string }[]) => Error | null}
+     */
+    lmStudioErrorOf: () => null,
+    /**
+     * How many tokens a conversation has. LM Studio refuses more than 8,192.
+     *
+     * @type {(emails: { subject: string }[]) => number}
+     */
+    tokensOf: () => 300,
+    /** Whether LM Studio takes the whole of an answer for thinking. */
+    answersAsThinking: false,
     /** The status Claude answers with. */
     claudeStatus: 200,
     claudeError: "refused",
@@ -104,6 +147,7 @@ export function createFakeModels() {
         "http://localhost:11434",
         "https://api.anthropic.com",
         "https://api.typesafe.ai",
+        ...lmStudioPorts.map((port) => `http://127.0.0.1:${port}`),
       ].includes(new URL(address).origin),
 
     reply(body) {
@@ -122,6 +166,13 @@ export function createFakeModels() {
       const url = new URL(address);
       if (url.hostname === "api.typesafe.ai")
         return models.typesafeFetch(url, options);
+      if (lmStudioPorts.includes(Number(url.port))) {
+        if (!models.lmStudio || Number(url.port) !== models.lmStudioPort)
+          throw new TypeError("fetch failed");
+        return url.pathname === "/lmstudio-greeting"
+          ? json({ lmstudio: true })
+          : json({ error: "Unexpected endpoint" });
+      }
       if (url.hostname !== "api.anthropic.com") {
         if (!models.ollama) throw new TypeError("fetch failed");
         if (url.pathname === "/api/tags")
@@ -160,6 +211,67 @@ export function createFakeModels() {
         stop_reason: models.stopReason,
         content: [{ type: "text", text: await models.reply(body) }],
       });
+    },
+
+    /**
+     * What LM Studio's SDK does, as far as Sift uses it.
+     *
+     * @param {string} address
+     * @returns {import("../src/sorting/lm-studio.js").Connection}
+     */
+    connectToLmStudio(address) {
+      models.lmStudioConnections++;
+      return {
+        system: { listDownloadedModels: async () => models.downloaded },
+        llm: {
+          async model(modelKey, options) {
+            models.loads.push({ address, modelKey, options });
+            return models.loadedModel(modelKey);
+          },
+        },
+        async [Symbol.asyncDispose]() {
+          models.lmStudioConnections--;
+        },
+      };
+    },
+
+    /** @returns {any} A model that LM Studio has loaded. */
+    loadedModel(modelKey) {
+      const contextLength = 8192;
+      const emailsIn = (conversation) =>
+        JSON.parse(conversation.at(-1).content);
+      return {
+        getModelInfo: async () => ({ deviceIdentifier: models.loadedOn }),
+        getContextLength: async () => contextLength,
+        applyPromptTemplate: async (conversation) =>
+          JSON.stringify(emailsIn(conversation)),
+        countTokens: async (prompt) => models.tokensOf(JSON.parse(prompt)),
+        async respond(messages, { signal, ...options }) {
+          const body = { model: modelKey, messages, ...options };
+          models.prompts.push({ to: "lm-studio", body });
+          const emails = emailsIn(messages);
+          const failure = models.lmStudioErrorOf(emails);
+          if (failure) throw failure;
+          const tokens = models.tokensOf(emails);
+          if (tokens > contextLength)
+            throw new Error(
+              `The input has ${tokens} tokens: ${messages[0].content}`,
+            );
+          const answered = await models.reply(body);
+          // The SDK doesn't throw when a request is aborted.
+          const content = signal.aborted ? "" : answered;
+          return {
+            content,
+            nonReasoningContent: models.answersAsThinking ? "" : content,
+            reasoningContent: models.answersAsThinking ? content : "",
+            stats: {
+              stopReason: signal.aborted ? "userStopped" : "eosFound",
+              promptTokensCount: tokens,
+              predictedTokensCount: 50,
+            },
+          };
+        },
+      };
     },
 
     /**

@@ -376,6 +376,29 @@ suite("categories", { concurrency: 3 }, () => {
     assert.deepEqual(faults, []);
   });
 
+  test("LM Studio can be chosen, and Sift says when it isn't open", async (context) => {
+    const { app, page, view, prompts, faults } = await launchSample(context);
+    await view("Important 8").waitFor();
+    // Unlike the others, a fake LM Studio can't stand in for the real one here,
+    // as Sift reaches it with LM Studio's own SDK.
+    await app.evaluate(() => {
+      globalThis.models.prompts = [];
+    });
+    await page.keyboard.press(",");
+    await page.getByLabel("LM Studio language model, on this computer").check();
+    const name = page.getByLabel("LM Studio model", { exact: true });
+    assert.equal(await name.inputValue(), "google/gemma-4-e4b-qat");
+    assert.equal(await page.locator("#disclosure").isVisible(), false);
+    await name.fill(" qwen/qwen4-35b-a3b ");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.getByText("LM Studio isn’t open").waitFor();
+    assert.deepEqual(await prompts(), [], "Ollama doesn't take its place");
+    await page.keyboard.press(",");
+    await page.locator("#sortingForm").waitFor();
+    assert.equal(await name.inputValue(), "qwen/qwen4-35b-a3b");
+    assert.deepEqual(faults, []);
+  });
+
   test("leaving a category through the settings ends its selection", async (context) => {
     const { page, view, faults } = await launchSample(context);
     await view("Important 8").waitFor();

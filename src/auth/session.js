@@ -76,7 +76,8 @@ export function createSession({
   builtInClient = null,
 }) {
   const oauth = createGoogleOAuth({ fetcher });
-  // Not the fetcher above, which can reach this computer: Ollama runs on it.
+  // Not the fetcher above, which can reach this computer. Ollama and LM Studio
+  // run on it.
   const publicFetcher = createFetcher({
     fetch: /** @type {typeof fetch} */ (createPublicFetch()),
   });
