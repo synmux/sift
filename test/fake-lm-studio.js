@@ -79,7 +79,7 @@ export async function startFakeLmStudio(modelKey) {
     behaviour: /** @type {"answer" | "hang" | "refuse" | "drop" | "quit"} */ (
       "answer"
     ),
-    /** Every message that the SDK sent, apart from its greeting. */
+    /** Every message that the SDK sent, apart from who it is. */
     received: [],
     /** How many connections are open. */
     connections: () => server.clients.size,

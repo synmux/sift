@@ -130,6 +130,18 @@ suite("LM Studio", () => {
     await assert.rejects(ask(), { code: "lm_studio_offline" });
   });
 
+  test("LM Studio may run without a window, but Bionic is never used", async () => {
+    const { models, ask } = open();
+    models.lmStudioApp = "daemon";
+    assert.deepEqual(await ask(), ["receipt", "receipt", "receipt"]);
+    models.lmStudioApp = "bionic";
+    models.prompts.length = 0;
+    models.loads.length = 0;
+    await assert.rejects(ask(), { code: "lm_studio_offline" });
+    assert.deepEqual(models.loads, []);
+    assert.deepEqual(models.prompts, []);
+  });
+
   test("an answer that LM Studio takes for thinking still counts", async () => {
     const { models, ask } = open();
     models.answersAsThinking = true;
@@ -141,8 +153,11 @@ suite("LM Studio", () => {
     models.tokensOf = () => 9000;
     assert.deepEqual(await ask(), [null, null, null]);
     assert.deepEqual(usage, []);
-    models.tokensOf = () => 300;
     models.lmStudioErrorOf = () => new Error("The model has crashed");
+    // LM Studio can count a token or two fewer than the model does.
+    models.tokensOf = () => 8190;
+    assert.deepEqual(await ask(), [null, null, null]);
+    models.tokensOf = () => 8000;
     await assert.rejects(ask(), { code: "lm_studio_failed" });
     assert.equal(models.lmStudioConnections, 0);
   });

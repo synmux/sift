@@ -28,7 +28,7 @@ async function start(context) {
   context.after(() => lmStudio.close());
   const { ask } = createLmStudioChat({
     fetcher: createFetcher({
-      fetch: async () => Response.json({ lmstudio: true }),
+      fetch: async () => Response.json({ package: "lmstudio" }),
     }),
     connect: () => connectToLmStudio(lmStudio.address),
   });

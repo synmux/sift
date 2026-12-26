@@ -12,10 +12,22 @@ import { isSortingError, sortingError } from "./problem.js";
  */
 export const lmStudioPorts = [41343, 52993, 16141, 39414, 22931];
 
+/**
+ * What LM Studio calls itself, with a window and without one. LM Studio Bionic
+ * is another app that answers in the same way, but its models can be in the
+ * cloud, so Sift never uses it.
+ */
+const localApps = ["lmstudio", "daemon"];
 /** Whatever has the port would answer at once if it were LM Studio. */
-const greetingPatienceMs = 2000;
+const statusPatienceMs = 2000;
 /** As long as Ollama keeps a model that nobody uses. */
 const idleSeconds = 5 * 60;
+
+/**
+ * More tokens than LM Studio's count of a prompt has fallen short of what its
+ * engines made of the same prompt. That was one or two.
+ */
+const countingError = 10;
 
 /** How the SDK's only sign that LM Studio wants an API token begins. */
 const refusedToken = /^Failed to authenticate/;
@@ -125,18 +137,18 @@ export function createLmStudioChat({
   async function isLmStudio(port, signal) {
     try {
       const response = await fetcher.tracedFetch(
-        `http://127.0.0.1:${port}/lmstudio-greeting`,
+        `http://127.0.0.1:${port}/lms-status`,
         {
           signal: AbortSignal.any([
             signal,
-            AbortSignal.timeout(greetingPatienceMs),
+            AbortSignal.timeout(statusPatienceMs),
           ]),
           redirect: "error",
         },
-        { logger: log.sorting, target: "LM Studio /lmstudio-greeting" },
+        { logger: log.sorting, target: "LM Studio /lms-status" },
       );
-      const greeting = await response.json();
-      return greeting?.lmstudio === true;
+      const status = await response.json();
+      return localApps.includes(status?.package);
     } catch {
       signal.throwIfAborted();
       return false;
@@ -203,9 +215,8 @@ export function createLmStudioChat({
    */
   async function isTooLong(loaded, conversation) {
     const prompt = await loaded.applyPromptTemplate(conversation);
-    return (
-      (await loaded.countTokens(prompt)) >= (await loaded.getContextLength())
-    );
+    const tokens = (await loaded.countTokens(prompt)) + countingError;
+    return tokens >= (await loaded.getContextLength());
   }
 
   /**

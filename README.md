@@ -126,7 +126,7 @@ lms get google/gemma-4-e4b-qat
 
 Keep LM Studio open while Sift sorts. You don't need to turn on its server or load the model first. To use another language model that you have downloaded, type its name as `lms ls` lists it.
 
-Sift uses only models on this computer. If LM Link connects LM Studio to your other devices, Sift never uses the models on those.
+Sift uses only models on this computer. If LM Link connects LM Studio to your other devices, Sift never uses the models on those. It doesn't use LM Studio Bionic either, which is a separate app whose models can be in the cloud.
 
 ### Claude and Jev
 
@@ -187,7 +187,7 @@ Builds from before 24 December 2026 used files called `credentials`, `claude-key
 | "Jev couldn't sort your mail"                                                              | Refresh to try again. If it keeps happening, choose another engine.                                                                           |
 | "Ollama isn't running"                                                                     | Start or install Ollama, then refresh.                                                                                                        |
 | "That Ollama model runs in the cloud"                                                      | Choose a model that runs on your computer.                                                                                                    |
-| "LM Studio isn't open"                                                                     | Open or install LM Studio, then refresh.                                                                                                      |
+| "LM Studio isn't open"                                                                     | Open, install or update LM Studio, then refresh.                                                                                              |
 | "LM Studio doesn't have this model"                                                        | Download the model with `lms get`, or type the name of one that `lms ls` lists, then refresh.                                                 |
 | "That LM Studio model is on another of your devices"                                       | Download the model on this computer, or choose one that is here.                                                                              |
 | "That LM Studio model can't sort mail"                                                     | Name a language model. Sift can't use LM Studio's embedding or decision models.                                                               |

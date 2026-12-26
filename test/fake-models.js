@@ -83,6 +83,8 @@ export function createFakeModels() {
     loads: [],
     /** How many connections to LM Studio nobody has closed. */
     lmStudioConnections: 0,
+    /** Which app answers: `lmstudio`, `daemon` or `bionic`. */
+    lmStudioApp: "lmstudio",
     /**
      * How LM Studio fails at a conversation about some emails, if it does.
      *
@@ -169,8 +171,8 @@ export function createFakeModels() {
       if (lmStudioPorts.includes(Number(url.port))) {
         if (!models.lmStudio || Number(url.port) !== models.lmStudioPort)
           throw new TypeError("fetch failed");
-        return url.pathname === "/lmstudio-greeting"
-          ? json({ lmstudio: true })
+        return url.pathname === "/lms-status"
+          ? json({ package: models.lmStudioApp, version: "0.4.31" })
           : json({ error: "Unexpected endpoint" });
       }
       if (url.hostname !== "api.anthropic.com") {
