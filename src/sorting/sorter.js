@@ -431,8 +431,15 @@ export function createSorter({ settingsStore, keyStore, providers }) {
         if (next.provider === provider && remoteOf(next.provider))
           next.enabled = false;
       } else if (change[keyField]) {
-        key = String(change[keyField]).trim();
-        if (!isValid(key)) throw sortingError(invalid);
+        const typed = String(change[keyField]).trim();
+        if (isValid(typed)) key = typed;
+        // An optional token that is wrong matters only to the engine it is
+        // for. The page hides it for any other, which must still be a way out.
+        else if (
+          remoteOf(/** @type {ProviderName} */ (provider)) ||
+          (next.enabled && next.provider === provider)
+        )
+          throw sortingError(invalid);
       }
       if (key) nextKeys[keyField] = key;
     }

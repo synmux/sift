@@ -295,9 +295,8 @@ export async function showSortingSettings({ close, saved, failed }) {
         // Every key is sent, even for a provider not chosen, so none is lost.
         claudeKey,
         jevKey,
-        // Except this one, which is optional. If it's wrong, choosing another
-        // engine must be a way out.
-        lmStudioToken: usesToken() ? lmStudioToken : "",
+        // Unless its box was cleared again after it was typed.
+        lmStudioToken: isTicked("usesLmStudioToken") ? lmStudioToken : "",
         forgetClaudeKey: forgets("claude"),
         forgetJevKey: forgets("jev"),
         forgetLmStudioToken:

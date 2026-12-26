@@ -416,6 +416,7 @@ suite("categories", { concurrency: 3 }, () => {
       await page.locator("#sortingForm").waitFor();
     };
     const engine = page.getByLabel("LM Studio language model, on this");
+    const other = page.getByLabel("Ollama language model, on this computer");
     const box = page.getByLabel("LM Studio asks for an API token");
     const token = page.getByLabel("LM Studio API token", { exact: true });
     await open();
@@ -437,17 +438,20 @@ suite("categories", { concurrency: 3 }, () => {
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await page.getByText("That doesn’t look like an LM Studio API").waitFor();
     // Another engine is a way out, whatever is in the hidden field.
-    await page.getByLabel("Ollama language model, on this computer").check();
+    await other.check();
     await save();
     assert.equal(await isSaved(), false);
+    // But a good one is kept, as LM Studio won't show it again.
     await open();
     await engine.check();
     await box.check();
     await token.fill("sk-lm-abcdEFGH:abcdefghijKLMNOP1234");
+    await other.check();
     await save();
     assert.equal(await isSaved(), true);
     // It never comes back to the page, and needn't be typed again.
     await open();
+    await engine.check();
     assert.equal(await box.isChecked(), true);
     assert.equal(await token.inputValue(), "");
     await save();
@@ -455,7 +459,7 @@ suite("categories", { concurrency: 3 }, () => {
     // The box counts only while it is on show.
     await open();
     await box.uncheck();
-    await page.getByLabel("Ollama language model, on this computer").check();
+    await other.check();
     await save();
     assert.equal(await isSaved(), true);
     await open();

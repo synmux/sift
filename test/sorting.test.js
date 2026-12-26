@@ -814,6 +814,27 @@ suite("sorting", () => {
     assert.equal(described.hasClaudeKey, false);
   });
 
+  test("a wrong token for LM Studio doesn't stop another engine", async (context) => {
+    const { models, start, settle } = await install(context);
+    models.lmStudioToken = lmStudioToken;
+    const sorter = await start({ use: useOllama });
+    // Typed for later, and LM Studio shows a token only once.
+    await sorter.configure({ ...useOllama, lmStudioToken }, account);
+    for (const change of [useOllama, { ...useLmStudio, enabled: false }]) {
+      const wrong = { ...change, lmStudioToken: "secret" };
+      await sorter.configure(wrong, account);
+      const { provider, enabled } = await sorter.describe();
+      assert.deepEqual(
+        { provider, enabled },
+        { provider: change.provider, enabled: change.enabled },
+      );
+    }
+    // The one that was saved is still there.
+    await sorter.configure(useLmStudio, account);
+    assert.equal((await settle(sorter)).problem, null);
+    assert.deepEqual([...new Set(models.lmStudioTokens)], [lmStudioToken]);
+  });
+
   test("settings that fail to load do not lose the saved keys", async () => {
     const keyStore = createCredentialStore({
       slot: createStores({ openStore: createMemoryStore }).slot("sorting"),
