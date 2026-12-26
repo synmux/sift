@@ -48,6 +48,8 @@ const { positionals, values } = parseArgs({
 });
 const [provider] = positionals;
 const runs = Number(values.runs);
+/** Trimmed, as the sorter does, so that blank ones count as none here too. */
+const preferences = values.preferences.trim();
 /** The setting that holds each engine's model. Jev's is pinned. */
 const modelSettings = {
   ollamaChat: "ollamaChatModel",
@@ -138,7 +140,7 @@ await sorter.configure(
     ...defaultSettings,
     enabled: true,
     provider,
-    preferences: values.preferences,
+    preferences,
     ...(modelSetting && values.model && { [modelSetting]: values.model }),
     claudeKey: process.env.ANTHROPIC_API_KEY,
     jevKey: process.env.TYPESAFE_API_KEY,
@@ -205,7 +207,7 @@ async function sortInbox(name, emails, run) {
     accept,
     category: categoryOf(message.id),
     // As the sorter decides it.
-    isKnown: !values.preferences && knownCategory(normalize(message)) !== null,
+    isKnown: !preferences && knownCategory(normalize(message)) !== null,
     about: `from ${message.payload.headers[0].value}: ${message.snippet?.slice(0, 70)}`,
   }));
   answers[name].push(...markable(given, failure === null));
@@ -330,7 +332,7 @@ if (values.output)
       provider,
       model: usedModel,
       runs,
-      preferences: values.preferences,
+      preferences,
       stopped,
       uselessInboxes,
       requests,
