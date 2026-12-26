@@ -32,7 +32,7 @@ const silent = { info() {}, warn() {}, error() {}, debug() {} };
  *
  * @param {string} address
  */
-const connectTo = (address) =>
+export const connectToLmStudio = (address) =>
   new LMStudioClient({ baseUrl: address, logger: silent });
 
 /**
@@ -66,21 +66,30 @@ const connectTo = (address) =>
  */
 
 /**
- * What `promise` gives, or a rejection as soon as the signal is aborted. The
- * SDK answers an aborted request only once LM Studio has, if ever.
+ * Make one request of the SDK, and stop waiting for it as soon as the signal is
+ * aborted. The SDK would wait until LM Studio answers, if it ever does.
+ *
+ * The request gets a signal of its own, which nothing aborts once it has ended.
+ * The SDK goes on listening to a signal after that. If it is aborted when the
+ * connection has closed, the SDK throws where nobody can catch it, and that
+ * stops Sift.
  *
  * @template Value
- * @param {PromiseLike<Value>} promise
+ * @param {(signal: AbortSignal) => PromiseLike<Value>} start
  * @param {AbortSignal} signal
  * @returns {Promise<Value>}
  */
-async function unlessAborted(promise, signal) {
+async function request(start, signal) {
+  signal.throwIfAborted();
+  const own = new AbortController();
   const { promise: aborted, reject } = Promise.withResolvers();
-  const stop = () => reject(signal.reason);
+  const stop = () => {
+    own.abort(signal.reason);
+    reject(signal.reason);
+  };
   signal.addEventListener("abort", stop, { once: true });
-  if (signal.aborted) stop();
   try {
-    return await Promise.race([promise, aborted]);
+    return await Promise.race([start(own.signal), aborted]);
   } finally {
     signal.removeEventListener("abort", stop);
   }
@@ -104,7 +113,7 @@ async function unlessAborted(promise, signal) {
  */
 export function createLmStudioChat({
   fetcher,
-  connect = connectTo,
+  connect = connectToLmStudio,
   onAnswer = () => {},
 }) {
   /**
@@ -150,8 +159,8 @@ export function createLmStudioChat({
    * @param {AbortSignal} signal
    */
   async function loadHere({ system, llm }, name, signal) {
-    const downloaded = await unlessAborted(
-      system.listDownloadedModels(),
+    const downloaded = await request(
+      () => system.listDownloadedModels(),
       signal,
     );
     const named = downloaded.filter(
@@ -164,20 +173,21 @@ export function createLmStudioChat({
     if (!here.length) throw sortingError("lm_studio_model_remote");
     if (!here.some(({ type }) => type === "llm"))
       throw sortingError("lm_studio_model_not_chat");
-    const loaded = await unlessAborted(
-      llm.model(name, {
-        // Only on this computer. Without this, a device on LM Link can win.
-        deviceIdentifier: null,
-        ttl: idleSeconds,
-        config: { contextLength: localChat.contextLength },
-        verbose: false,
-        signal,
-      }),
+    const loaded = await request(
+      (ownSignal) =>
+        llm.model(name, {
+          // Only on this computer. Without this, a device on LM Link can win.
+          deviceIdentifier: null,
+          ttl: idleSeconds,
+          config: { contextLength: localChat.contextLength },
+          verbose: false,
+          signal: ownSignal,
+        }),
       signal,
     );
     // LM Studio should have refused. Mail must not depend on that.
-    const { deviceIdentifier } = await unlessAborted(
-      loaded.getModelInfo(),
+    const { deviceIdentifier } = await request(
+      () => loaded.getModelInfo(),
       signal,
     );
     if (deviceIdentifier !== null) throw sortingError("lm_studio_model_remote");
@@ -210,25 +220,26 @@ export function createLmStudioChat({
     const started = performance.now();
     let result;
     try {
-      result = await unlessAborted(
-        loaded.respond(conversation, {
-          structured: {
-            type: "json",
-            jsonSchema: answerSchema(messages.length),
-          },
-          temperature: localChat.temperature,
-          maxTokens: localChat.maxAnswerTokens,
-          // Anything cut from the middle would be some email's category.
-          contextOverflowPolicy: "stopAtLimit",
-          // Thinking takes many times as long, for the same answers.
-          enableThinking: false,
-          signal,
-        }),
+      result = await request(
+        (ownSignal) =>
+          loaded.respond(conversation, {
+            structured: {
+              type: "json",
+              jsonSchema: answerSchema(messages.length),
+            },
+            temperature: localChat.temperature,
+            maxTokens: localChat.maxAnswerTokens,
+            // The other policies would drop emails from the middle.
+            contextOverflowPolicy: "stopAtLimit",
+            // Thinking takes many times as long, for the same answers.
+            enableThinking: false,
+            signal: ownSignal,
+          }),
         signal,
       );
     } catch (error) {
       signal.throwIfAborted();
-      if (!(await unlessAborted(isTooLong(loaded, conversation), signal)))
+      if (!(await request(() => isTooLong(loaded, conversation), signal)))
         throw error;
       log.sorting.warning("LM Studio refused {about}: too long", {
         about: messages.length > 1 ? "several emails" : "one email",
