@@ -24,8 +24,8 @@ const statusPatienceMs = 2000;
 const idleSeconds = 5 * 60;
 
 /**
- * More tokens than LM Studio's count of a prompt has differed by from what its
- * engines made of the same prompt. That was one or two, either way.
+ * LM Studio's count of a prompt can differ from the engine's own. This is more
+ * than the difference has been, which was one or two tokens, either way.
  */
 const countingError = 10;
 
