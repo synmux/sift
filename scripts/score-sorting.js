@@ -355,7 +355,11 @@ if (pace !== null)
     `${((pace * 10) / 1000).toFixed(1)} s for 10 emails, as a median`,
   );
 
-if (values.output)
+// A run that never got going has nothing worth replacing older scores with.
+const hasScores =
+  Object.values(answers).some((given) => given.length > 0) ||
+  probeAnswers.length > 0;
+if (values.output && hasScores)
   await writeFile(
     values.output,
     JSON.stringify({
@@ -372,5 +376,9 @@ if (values.output)
   );
 if (stopped) {
   console.error(`\nStopped early: ${stopped.message}`);
+  if (values.output && !hasScores)
+    console.error(
+      `There was nothing to save, so ${values.output} is as it was`,
+    );
   process.exit(1);
 }
