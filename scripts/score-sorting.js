@@ -4,6 +4,8 @@ import { writeFile } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { createFetcher } from "../src/core/http.js";
+import { normalize } from "../src/core/mail.js";
+import { knownCategory } from "../src/sorting/categories.js";
 import { createClaude } from "../src/sorting/claude.js";
 import { createJev } from "../src/sorting/jev.js";
 import {
@@ -174,7 +176,7 @@ async function sort(messages) {
   }
 }
 
-/** @type {Record<string, (import("./scoring.js").Answer & { run: number, id: string, about: string })[]>} */
+/** @type {Record<string, (import("./scoring.js").Answer & { run: number, id: string, isKnown: boolean, about: string })[]>} */
 const answers = { github: [], everyday: [] };
 /** @type {(import("./scoring.js").ProbeAnswer & { run: number })[]} */
 const probeAnswers = [];
@@ -202,6 +204,8 @@ async function sortInbox(name, emails, run) {
     kind,
     accept,
     category: categoryOf(message.id),
+    // As the sorter decides it.
+    isKnown: !values.preferences && knownCategory(normalize(message)) !== null,
     about: `from ${message.payload.headers[0].value}: ${message.snippet?.slice(0, 70)}`,
   }));
   answers[name].push(...markable(given, failure === null));

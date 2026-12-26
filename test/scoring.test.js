@@ -36,10 +36,16 @@ test("any accepted category is right, and no answer never is", () => {
 });
 
 test("an engine that stopped isn't marked on what it never saw", () => {
-  /** @type {{ category: import("../src/sorting/categories.js").Category | null }[]} */
-  const answers = [{ category: "bulk" }, { category: null }];
+  /** @type {{ category: import("../src/sorting/categories.js").Category | null, isKnown: boolean }[]} */
+  const answers = [
+    { category: "bulk", isKnown: false },
+    { category: null, isKnown: false },
+    // Sift sorted this one itself, so the engine deserves no credit for it.
+    { category: "notification", isKnown: true },
+  ];
   assert.deepEqual(markable(answers, true), answers);
-  assert.deepEqual(markable(answers, false), [{ category: "bulk" }]);
+  assert.deepEqual(markable(answers, false), [answers[0]]);
+  assert.deepEqual(markable(answers.slice(1), false), []);
 });
 
 test("answers are counted by kind", () => {

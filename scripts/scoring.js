@@ -73,17 +73,21 @@ export function shuffled(items, seed) {
 }
 
 /**
- * What an engine said about an inbox, ready to mark. No answer counts against
- * an engine that finished. One that a failure stopped was never asked about
- * some of the emails, so only those with an answer are kept.
+ * What an engine said about an inbox, ready to mark. An engine that finished is
+ * marked as the reader would find it: no answer counts against it, and mail
+ * that Sift sorts without asking counts too. One that a failure stopped was
+ * never asked about some of the emails, so only what it answered is kept.
  *
- * @template {{ category: Category | null }} Given
+ * @template {{ category: Category | null, isKnown: boolean }} Given With
+ *   whether Sift sorted the email without asking the engine.
  * @param {Given[]} answers
  * @param {boolean} isFinished
  * @returns {Given[]}
  */
 export const markable = (answers, isFinished) =>
-  isFinished ? answers : answers.filter(({ category }) => category !== null);
+  isFinished
+    ? answers
+    : answers.filter(({ category, isKnown }) => category !== null && !isKnown);
 
 /** Whether an engine's answer is one of those that would be right. */
 export const isRight = (/** @type {Answer} */ { accept, category }) =>
