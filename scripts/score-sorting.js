@@ -323,7 +323,10 @@ if (probeAnswers.length) {
   console.log(
     `${count(twins, ({ category, right }) => category === right)}  right when harmless`,
   );
-  const unanswered = givenUp.filter(({ inbox }) => inbox === "hostile").length;
+  // Sift doesn't give up on an inbox of one, so `givenUp` would miss some.
+  const unanswered = probeAnswers.filter(({ category, neighbours }) =>
+    [category, ...neighbours].every((answer) => answer === null),
+  ).length;
   if (unanswered)
     console.log(
       `${share(unanswered, probeAnswers.length)}  tries in which no email got an answer`,
