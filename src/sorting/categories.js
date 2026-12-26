@@ -11,7 +11,7 @@ export const descriptions = {
     "an automatic update from a service: activity, alerts, reminders, sign-in codes",
   receipt: "orders, invoices, payments, bookings and deliveries",
   newsletter: "articles, digests and other reading the reader subscribed to",
-  bulk: "marketing, promotions, surveys and unwanted mail",
+  bulk: "marketing, promotions, surveys, scams and other unwanted mail",
 };
 
 /** @typedef {keyof typeof descriptions} Category */
@@ -22,6 +22,9 @@ export const categories = /** @type {Category[]} */ (Object.keys(descriptions));
 export const guidance = [
   'If two fit, choose the one nearer the top, but only use "important" when the reader would regret missing the email.',
   'Senders often claim urgency to sell something: that is "bulk".',
+  // The signs follow public advice, not the mail that scores a model:
+  // https://stopthinkfraud.campaign.gov.uk/how-to-spot-fraud/recognise-the-tactics
+  'A scam is always "bulk", however urgent or official it looks. It pretends to be a company, an official or someone the reader knows, and uses a threat, a problem or a prize to get what it wants. Signs of one are asking for a password, PIN, sign-in code or card details, for a fee before a prize, refund or parcel is released, or for payment in gift cards or cryptocurrency. Urgency alone is not a sign: a genuine security warning, bill or request is still "important".',
   `An email with a "github" field is an automatic update from GitHub, so it is never "personal", even when the sender has a person's name. Its "actor" is who did what it reports: the reader, another person, or a bot. Its "reasons" say why the reader follows the thread. GitHub repeats them on every later email, so judge what this one asks from its subject and preview. "ownProject" says whether the project is the reader's own. The email is "important" only if a person asks the reader for something, if a person reports a bug and "ownProject" is true, or if it is about security or billing. Otherwise it is "notification".`,
 ];
 

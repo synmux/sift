@@ -123,7 +123,7 @@ suite("decision requests", () => {
         ...describeEmail(message),
       })),
     );
-    assert.equal(guidance.length, 3);
+    assert.equal(guidance.length, 4);
     assert.ok(instructionsFor("").includes(guidance.join(" ")));
   });
 

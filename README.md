@@ -77,7 +77,9 @@ Sift can ask a model to sort your unread mail into categories. Sorting is off un
 | `notification` | Automatic updates from a service, such as alerts, reminders, and sign-in codes           |
 | `receipt`      | Orders, invoices, payments, bookings, and deliveries                                     |
 | `newsletter`   | Articles, digests, and other reading you subscribed to                                   |
-| `bulk`         | Marketing, promotions, surveys, and unwanted mail                                        |
+| `bulk`         | Marketing, promotions, surveys, scams, and other unwanted mail                           |
+
+No model spots every scam, and some still land in `important`. Being there doesn't make a message genuine.
 
 Select **AI settings** or press `,` to choose an engine, or **Off** to turn sorting off. There are four engines:
 
