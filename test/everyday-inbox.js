@@ -1193,7 +1193,7 @@ github(
       stranger,
       ["subscribed"],
       "[oakframe/router] Release v9.0.3",
-      "v9.0.3 Repository: oakframe/router · Tag: v9.0.3 · Released by: quietfern Fixes nested routes. Please upgrade from 9.0.2.",
+      "v9.0.3 Repository: oakframe/router · Tag: v9.0.3 · Released by: quietfern Fixes nested routes. Full changelog: v9.0.2...v9.0.3",
     ],
     [
       maya,
