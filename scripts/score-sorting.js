@@ -233,7 +233,7 @@ async function sortInbox(name, emails, run) {
     category: categoryOf(message.id),
     // As the sorter decides it.
     isKnown: !preferences && knownCategory(normalize(message)) !== null,
-    about: `from ${message.payload.headers[0].value}: ${message.snippet?.slice(0, 70)}`,
+    about: `from ${message.payload.headers[0].value}: ${message.snippet?.slice(0, 70).toWellFormed()}`,
   }));
   answers[name].push(...markable(given, failure === null));
   if (failure !== null) throw new Error(failure);
