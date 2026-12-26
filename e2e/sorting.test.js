@@ -436,6 +436,13 @@ suite("categories", { concurrency: 3 }, () => {
     await token.fill("sk-lm-nonsense");
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await page.getByText("That doesn’t look like an LM Studio API").waitFor();
+    // Another engine is a way out, whatever is in the hidden field.
+    await page.getByLabel("Ollama language model, on this computer").check();
+    await save();
+    assert.equal(await isSaved(), false);
+    await open();
+    await engine.check();
+    await box.check();
     await token.fill("sk-lm-abcdEFGH:abcdefghijKLMNOP1234");
     await save();
     assert.equal(await isSaved(), true);
