@@ -3,6 +3,7 @@ import { log } from "../core/loggers.js";
 import { normalize } from "../core/mail.js";
 import { knownCategory } from "./categories.js";
 import { jevModel } from "./jev.js";
+import { isLmStudioToken } from "./lm-studio.js";
 import { isSortingError, sortingError } from "./problem.js";
 import { defaultSettings, parseSettings } from "./settings.js";
 
@@ -44,10 +45,11 @@ import { defaultSettings, parseSettings } from "./settings.js";
 /** @typedef {"claude" | "jev"} RemoteName A provider that sends mail away. */
 
 /**
- * @typedef {object} Keys What the remote providers need. Encrypted, as the
- *   agreement names an account.
+ * @typedef {object} Keys What some providers need. Encrypted, as the agreement
+ *   names an account.
  * @property {string} [claudeKey]
  * @property {string} [jevKey]
+ * @property {string} [lmStudioToken] Absent unless the user turned it on.
  * @property {{ provider: RemoteName, account: string, disclosure: number }} [agreed]
  *   Which provider the user agreed may have whose mail, and what they were told
  *   it would get.
@@ -60,15 +62,31 @@ import { defaultSettings, parseSettings } from "./settings.js";
 const disclosure = 3;
 
 /**
- * @typedef {object} Remote What a provider that sends mail away needs.
- * @property {"claudeKey" | "jevKey"} keyField Where its key is kept, and the
- *   field of a change that replaces it.
- * @property {"forgetClaudeKey" | "forgetJevKey"} forgetField The field of a
- *   change that forgets its key.
- * @property {import("./problem.js").SortingProblem} missing
+ * Whether a key could be sent in a header. Anything else would make `fetch`
+ * fail with an error that quotes the header.
+ *
+ * @param {unknown} key
+ */
+const isKey = (key) =>
+  typeof key === "string" && /^[\x21-\x7e]{1,500}$/.test(key);
+
+/**
+ * @typedef {object} KeyRules How a provider's key is kept.
+ * @property {"claudeKey" | "jevKey" | "lmStudioToken"} keyField Where its key
+ *   is kept, and the field of a change that replaces it.
+ * @property {"forgetClaudeKey" | "forgetJevKey" | "forgetLmStudioToken"} forgetField
+ *   The field of a change that forgets its key.
+ * @property {(key: unknown) => boolean} isValid Whether a key could be used.
  * @property {import("./problem.js").SortingProblem} invalid
+ */
+
+/**
+ * @typedef {object} Consent What a provider that sends mail away also needs.
+ * @property {import("./problem.js").SortingProblem} missing
  * @property {import("./problem.js").SortingProblem} consent
  */
+
+/** @typedef {KeyRules & Consent} Remote */
 
 /**
  * The providers that send mail to another company. Each needs the user's own
@@ -80,6 +98,7 @@ const remoteProviders = {
   claude: {
     keyField: "claudeKey",
     forgetField: "forgetClaudeKey",
+    isValid: isKey,
     missing: "claude_key_missing",
     invalid: "claude_key_invalid",
     consent: "claude_consent_needed",
@@ -87,11 +106,31 @@ const remoteProviders = {
   jev: {
     keyField: "jevKey",
     forgetField: "forgetJevKey",
+    isValid: isKey,
     missing: "jev_key_missing",
     invalid: "jev_key_invalid",
     consent: "jev_consent_needed",
   },
 };
+
+/**
+ * Every provider that can be given a key. LM Studio works without one, unless
+ * the user made it ask, and its token goes no further than this computer.
+ *
+ * @type {Partial<Record<ProviderName, KeyRules>>}
+ */
+const keyedProviders = {
+  ...remoteProviders,
+  lmStudioChat: {
+    keyField: "lmStudioToken",
+    forgetField: "forgetLmStudioToken",
+    isValid: isLmStudioToken,
+    invalid: "lm_studio_token_invalid",
+  },
+};
+
+/** @type {KeyRules["keyField"][]} */
+const keyFields = Object.values(keyedProviders).map(({ keyField }) => keyField);
 
 /**
  * What a provider needs if it sends mail away, or undefined if it doesn't.
@@ -105,14 +144,14 @@ const remoteOf = (provider) =>
     : undefined;
 
 /**
- * The key a provider would be given, if it takes one.
+ * The key a provider would be given, if it takes one and there is one.
  *
  * @param {ProviderName} provider
  * @param {Keys} keys
  */
 const keyFor = (provider, keys) => {
-  const remote = remoteOf(provider);
-  return remote ? keys[remote.keyField] : undefined;
+  const rules = keyedProviders[provider];
+  return rules ? keys[rules.keyField] : undefined;
 };
 
 /**
@@ -135,20 +174,10 @@ const hasAgreed = (keys, provider, account) =>
  * @param {Keys} second
  */
 const sameKeys = (first, second) =>
-  first.claudeKey === second.claudeKey &&
-  first.jevKey === second.jevKey &&
+  keyFields.every((field) => first[field] === second[field]) &&
   first.agreed?.provider === second.agreed?.provider &&
   first.agreed?.account === second.agreed?.account &&
   first.agreed?.disclosure === second.agreed?.disclosure;
-
-/**
- * Whether a key could be sent in a header. Anything else would make `fetch`
- * fail with an error that quotes the header.
- *
- * @param {unknown} key
- */
-const isKey = (key) =>
-  typeof key === "string" && /^[\x21-\x7e]{1,500}$/.test(key);
 
 /**
  * Only the parts of saved keys that Sift knows. A record written by an older
@@ -158,10 +187,13 @@ const isKey = (key) =>
  * @returns {Keys}
  */
 function readKeys(saved) {
-  const { claudeKey, jevKey, agreed } = saved ?? {};
+  const { agreed } = saved ?? {};
   return {
-    ...(isKey(claudeKey) && { claudeKey }),
-    ...(isKey(jevKey) && { jevKey }),
+    ...Object.fromEntries(
+      Object.values(keyedProviders).flatMap(({ keyField, isValid }) =>
+        isValid(saved?.[keyField]) ? [[keyField, saved[keyField]]] : [],
+      ),
+    ),
     ...(remoteOf(agreed?.provider) &&
       typeof agreed.account === "string" && {
         agreed: {
@@ -377,28 +409,30 @@ export function createSorter({ settingsStore, keyStore, providers }) {
   }
 
   /**
-   * The keys a change asks for. Both are kept whichever provider is chosen,
-   * as the page sends every field, including those it hides.
+   * The keys a change asks for. All are kept whichever provider is chosen, as
+   * the page sends every field, including those it hides.
    *
    * @param {any} change
    * @param {import("./settings.js").SortingSettings} next Turned off if the
-   *   change forgets the key of the provider it chooses.
+   *   change forgets a key that the provider it chooses can't do without.
    * @param {string | null} account
    * @returns {Keys}
    */
   function keysAfter(change, next, account) {
     /** @type {Keys} */
     const nextKeys = {};
-    for (const [provider, { keyField, forgetField, invalid }] of Object.entries(
-      remoteProviders,
-    )) {
+    for (const [
+      provider,
+      { keyField, forgetField, isValid, invalid },
+    ] of Object.entries(keyedProviders)) {
       let key = keys[keyField];
       if (change[forgetField] === true) {
         key = undefined;
-        if (next.provider === provider) next.enabled = false;
+        if (next.provider === provider && remoteOf(next.provider))
+          next.enabled = false;
       } else if (change[keyField]) {
         key = String(change[keyField]).trim();
-        if (!isKey(key)) throw sortingError(invalid);
+        if (!isValid(key)) throw sortingError(invalid);
       }
       if (key) nextKeys[keyField] = key;
     }
@@ -467,7 +501,7 @@ export function createSorter({ settingsStore, keyStore, providers }) {
   async function saveKeys(nextKeys) {
     if (sameKeys(nextKeys, keys)) return;
     await write(() =>
-      nextKeys.claudeKey || nextKeys.jevKey
+      keyFields.some((field) => nextKeys[field])
         ? keyStore.save(nextKeys)
         : keyStore.clear(),
     );
@@ -528,6 +562,7 @@ export function createSorter({ settingsStore, keyStore, providers }) {
       ...settings,
       hasClaudeKey: Boolean(keys.claudeKey),
       hasJevKey: Boolean(keys.jevKey),
+      hasLmStudioToken: Boolean(keys.lmStudioToken),
       persistent: await keyStore.isPersistent(),
     }),
 
@@ -536,8 +571,10 @@ export function createSorter({ settingsStore, keyStore, providers }) {
      *
      * @param {any} change From the page: every setting, `consent` to sending
      *   this account's mail to the chosen remote provider, and optionally
-     *   `claudeKey`, `jevKey`, `forgetClaudeKey` or `forgetJevKey`. Forgetting
-     *   the key of the chosen provider also stops sorting.
+     *   `claudeKey`, `jevKey`, `lmStudioToken`, `forgetClaudeKey`,
+     *   `forgetJevKey` or `forgetLmStudioToken`. Forgetting the key of the
+     *   chosen provider also stops sorting, except with LM Studio, which can do
+     *   without.
      * @param {string | null} account Whose mail the user is looking at.
      */
     configure(change, account) {

@@ -46,7 +46,7 @@ Unit tests use fake models, so they can't tell you whether a change to the guida
 node scripts/score-sorting.js ollamaChat --model gemma4:e4b-it-qat
 ```
 
-The engines are `ollamaChat`, `ollamaDecision`, `lmStudioChat`, `claude`, and `jev`. Claude needs `ANTHROPIC_API_KEY` in the environment, and Jev needs `TYPESAFE_API_KEY`. `--model` and `--preferences` work as they do in **AI settings**. Run it before and after your change.
+The engines are `ollamaChat`, `ollamaDecision`, `lmStudioChat`, `claude`, and `jev`. Claude needs `ANTHROPIC_API_KEY` in the environment, and Jev needs `TYPESAFE_API_KEY`. LM Studio needs `LM_API_TOKEN` only if you made it require authentication. `--model` and `--preferences` work as they do in **AI settings**. Run it before and after your change.
 
 To compare Ollama with LM Studio, name the same model as each knows it, such as `gemma4:e4b-it-qat` and `google/gemma-4-e4b-qat`. Sift asks both for the same context length, temperature, and longest answer. If LM Studio has already loaded the model, Sift uses it with the settings it was loaded with, so unload it first.
 
@@ -125,7 +125,7 @@ The page reaches Sift through these routes, at `app://sift/` in the app and over
 | `POST /api/action`            | Applies `done`, `read`, `star`, `label`, or `unsubscribe` to the messages in `ids`. `label` needs a `labelId` or `labelName`.    |
 | `POST /api/undo`              | Reverses the label changes of the latest action that hasn't been undone. It can't take back an unsubscribe request.              |
 | `GET /api/categories`         | Sorts what has loaded, and reports so far. `?retry=1` tries again after a problem. `?retry=failed` also retries failed messages. |
-| `GET /api/sorting`            | Returns the sorting settings. It never returns an API key, only whether one is saved.                                            |
+| `GET /api/sorting`            | Returns the sorting settings. It never returns an API key or token, only whether one is saved.                                   |
 | `POST /api/sorting`           | Saves the sorting settings. Claude and Jev need `consent` each time.                                                             |
 | `GET /api/preferences`        | Returns the theme.                                                                                                               |
 | `POST /api/preferences/theme` | Saves the theme, `dark` or `light`.                                                                                              |

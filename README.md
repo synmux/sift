@@ -128,6 +128,8 @@ Keep LM Studio open while Sift sorts. You don't need to turn on its server or lo
 
 Sift uses only models on this computer. If LM Link connects LM Studio to your other devices, Sift never uses the models on those. It doesn't use LM Studio Bionic either, which is a separate app whose models can be in the cloud.
 
+LM Studio doesn't ask for an API token unless you turn on **Require Authentication** in its **Server Settings**. If you do, create a token there with **Manage Tokens**. Then, in Sift's **AI settings**, tick **LM Studio asks for an API token** and paste it. Clear the box to make Sift forget the token.
+
 ### Claude and Jev
 
 These two send part of each unread message to another company, so Sift asks you to agree first. Your agreement covers one engine and one Gmail account, and Sift asks again whenever you save the settings, or when a new version would send more.
@@ -152,7 +154,7 @@ Your mail goes between Google and your computer. If you choose to sort it with C
 
 ## Where Sift keeps its files
 
-Sift keeps your settings, sign-in, and API keys in its data folder:
+Sift keeps your settings, sign-in, API keys, and any LM Studio token in its data folder:
 
 | System  | Folder                               |
 | ------- | ------------------------------------ |
@@ -161,7 +163,7 @@ Sift keeps your settings, sign-in, and API keys in its data folder:
 | Linux   | `~/.config/Sift`                     |
 
 - `preferences.json` holds your theme and sorting settings. A mistake in a hand edit turns sorting off. To fix it, select **AI settings**, choose an engine, check the rest, and save.
-- `secrets.json` holds your sign-in and API keys, encrypted for your account on this computer. Sift can't read a copy of it on another computer, so sign in and enter your keys again there.
+- `secrets.json` holds your sign-in, API keys, and LM Studio token, encrypted for your account on this computer. Sift can't read a copy of it on another computer, so sign in and enter your keys again there.
 - To find the logs, select **Help**, then **Open Logs**.
 
 Builds from before 24 December 2026 used files called `credentials`, `claude-key`, and `sorting.json`. Sift no longer reads them, so you can delete them.
@@ -191,7 +193,9 @@ Builds from before 24 December 2026 used files called `credentials`, `claude-key
 | "LM Studio doesn't have this model"                                                        | Download the model with `lms get`, or type the name of one that `lms ls` lists, then refresh.                                                 |
 | "That LM Studio model is on another of your devices"                                       | Download the model on this computer, or choose one that is here.                                                                              |
 | "That LM Studio model can't sort mail"                                                     | Name a language model. Sift can't use LM Studio's embedding or decision models.                                                               |
-| "LM Studio wants an API token"                                                             | Choose another engine. If LM Studio's server is off, or only this computer can reach it, you can turn off **Require Authentication** instead. |
+| "LM Studio wants an API token"                                                             | Create a token in LM Studio, then add it in **AI settings**. See [LM Studio](#lm-studio).                                                     |
+| "That doesn't look like an LM Studio API token"                                            | Copy the whole token again. It begins with `sk-lm-` and has a colon in the middle. LM Studio shows it only once, so you may need a new one.   |
+| "LM Studio refused this API token"                                                         | Check that LM Studio still lists the token under **Manage Tokens**, or create another.                                                        |
 | "Your Claude account has no API credit"                                                    | Add credit on Anthropic's site, then refresh.                                                                                                 |
 | "The model's answers made no sense"                                                        | Choose a different model.                                                                                                                     |
 | "Google signed you in without access to Gmail"                                             | Sign in again, and leave Gmail access ticked on Google's page.                                                                                |

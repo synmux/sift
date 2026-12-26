@@ -160,6 +160,10 @@ const setUp = () =>
       ...(modelSetting && values.model && { [modelSetting]: values.model }),
       claudeKey: process.env.ANTHROPIC_API_KEY,
       jevKey: process.env.TYPESAFE_API_KEY,
+      // Other programs put placeholders in this, which only matter here.
+      ...(provider === "lmStudioChat" && {
+        lmStudioToken: process.env.LM_API_TOKEN,
+      }),
       consent: true,
     },
     account,

@@ -16,7 +16,10 @@ const messages = {
   lm_studio_failed:
     "LM Studio couldn’t sort your mail. Its own logs may say why.",
   lm_studio_locked:
-    "LM Studio wants an API token, which Sift can’t give it. Choose another engine in AI settings, or see Sift’s README.",
+    "LM Studio wants an API token. Select AI settings to add one.",
+  lm_studio_token_invalid: "That doesn’t look like an LM Studio API token.",
+  lm_studio_token_refused:
+    "LM Studio refused this API token. Check it, or create another.",
   lm_studio_model_missing:
     "LM Studio doesn’t have this model. Download it, or choose another, then refresh.",
   lm_studio_model_remote:

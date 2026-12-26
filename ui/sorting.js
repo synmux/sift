@@ -167,6 +167,11 @@ export async function showSortingSettings({ close, saved, failed }) {
     </div>
     <div data-provider="lmStudioChat">
       <label>LM Studio model <input name="lmStudioChatModel" spellcheck="false" autocomplete="off"></label>
+      <label class="choice"><input type="checkbox" name="usesLmStudioToken"> LM Studio asks for an API token</label>
+      <div id="lmStudioTokenFields">
+        <label>LM Studio API token <input name="lmStudioToken" type="password" placeholder="sk-lm-…" autocomplete="off"></label>
+        <p>Create one in LM Studio: open the Developer page, then Server Settings, then Manage Tokens. Sift forgets it if you clear the box.</p>
+      </div>
       <p>Your mail stays on this computer.</p>
     </div>
     <div data-provider="claude">
@@ -184,7 +189,7 @@ export async function showSortingSettings({ close, saved, failed }) {
       <label class="choice"><input type="checkbox" name="forgetJevKey"> Forget the saved key, and stop using Jev</label>
       <p><a href="https://console.typesafe.ai/keys" target="_blank" rel="noopener">Create a key ↗</a> TypeSafe charges your API account for each use.</p>
     </div>
-    <p id="keptUntilQuit">This computer has nowhere secure to keep the key, so Sift forgets it when you quit.</p>
+    <p id="keptUntilQuit">This computer has nowhere secure to keep an API key or token, so Sift forgets it when you quit.</p>
     <p id="disclosure"><strong>Sift will send <span data-company></span> the sender, subject and preview of each unread message in this account</strong>, so that <span data-engine></span> can choose its category. It also says whether the message came from a mailing list. For a GitHub notification, it adds the reason GitHub gives for sending it, whether you, another person or a bot caused it, and whether the project is your own. It sends your sorting preferences too, and nothing else from your mail.</p>
     <p id="sortingError" role="alert" hidden></p>
     <button class="primary" id="saveSorting"></button>
@@ -220,6 +225,9 @@ export async function showSortingSettings({ close, saved, failed }) {
   };
   showKey("claude", settings.hasClaudeKey);
   showKey("jev", settings.hasJevKey);
+  fields.usesLmStudioToken.checked = settings.hasLmStudioToken;
+  if (settings.hasLmStudioToken)
+    fields.lmStudioToken.placeholder = "Saved. Type to replace it";
   const chosen = () => Object.fromEntries(new FormData(form));
   /** @param {string} name */
   const isTicked = (name) => fields[name]?.checked ?? false;
@@ -236,6 +244,9 @@ export async function showSortingSettings({ close, saved, failed }) {
   const remote = () => remoteEngines[String(chosen().provider)];
   /** Whether saving would send mail away, so the user must agree first. */
   const sendsMail = () => Boolean(remote()) && !isTicked(remote().forgetField);
+  /** Whether the box for LM Studio's token is ticked, and on show. */
+  const usesToken = () =>
+    chosen().provider === "lmStudioChat" && isTicked("usesLmStudioToken");
   /** Whether this form is still in front of the user. */
   const isOpen = () => form.isConnected && $("#dialog").open;
   const update = () => {
@@ -243,7 +254,12 @@ export async function showSortingSettings({ close, saved, failed }) {
       (part) => (part.hidden = part.dataset.provider !== chosen().provider),
     );
     const engine = remote();
-    $("#keptUntilQuit").hidden = !engine || settings.persistent;
+    $("#lmStudioTokenFields").hidden = !isTicked("usesLmStudioToken");
+    // Ticking the box promises a token. A hidden field must never be required,
+    // or the form couldn't be sent, and nothing would say why.
+    fields.lmStudioToken.required = usesToken() && !settings.hasLmStudioToken;
+    $("#keptUntilQuit").hidden =
+      !(engine || usesToken()) || settings.persistent;
     $("#disclosure").hidden = !sendsMail();
     $("#disclosure [data-company]").textContent = engine?.company ?? "";
     $("#disclosure [data-engine]").textContent = engine?.engine ?? "";
@@ -262,6 +278,7 @@ export async function showSortingSettings({ close, saved, failed }) {
       claudeModel,
       claudeKey,
       jevKey,
+      lmStudioToken,
     } = chosen();
     const isOff = provider === "off";
     $("#saveSorting").disabled = true;
@@ -278,8 +295,12 @@ export async function showSortingSettings({ close, saved, failed }) {
         // Every key is sent, even for a provider not chosen, so none is lost.
         claudeKey,
         jevKey,
+        // Unless its box was cleared again after it was typed.
+        lmStudioToken: isTicked("usesLmStudioToken") ? lmStudioToken : "",
         forgetClaudeKey: forgets("claude"),
         forgetJevKey: forgets("jev"),
+        forgetLmStudioToken:
+          provider === "lmStudioChat" && !isTicked("usesLmStudioToken"),
         // The button said so, right below the explanation.
         consent: sendsMail(),
       });

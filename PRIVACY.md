@@ -46,18 +46,18 @@ Sift contains no analytics, advertising, or tracking. It doesn't load images or 
 ## What Sift keeps
 
 - **Your sign-in.** Sift saves your address, the Google client you created for it, and the token that keeps you signed in. It encrypts them with your system's secret storage. If your system has none, Sift keeps them in memory until you quit.
-- **Your API keys** for Claude and Jev, if you add them. Sift also keeps a record of the engine you agreed to. That record includes the address of the account whose mail the engine gets. Sift encrypts the keys and the record in `secrets.json`, in the same way as your sign-in.
+- **Your API keys** for Claude and Jev, and your API token for LM Studio, if you add them. Sift sends the token only to LM Studio on your computer. Sift also keeps a record of the engine you agreed to. That record includes the address of the account whose mail the engine gets. Sift encrypts the keys, the token, and the record in `secrets.json`, in the same way as your sign-in.
 - **Your sorting settings.** Sift remembers whether to sort, which engine and models to use, and your sorting preferences. It doesn't encrypt these, so don't put secrets in your preferences.
 - **Your mail.** Sift holds messages and their categories in memory, and discards them when you quit.
 - **Logs.** Sift keeps a few megabytes of logs on your computer. They record what Sift did, message and label identifiers from Google, and the domains of senders you unsubscribe from. They leave out addresses, subjects, message text, label names, categories, your sorting preferences, and anything secret. Nothing sends them anywhere.
 - **Your theme.** Sift remembers whether you chose light or dark.
 - **An update ID.** The library that updates Sift writes a random ID to Sift's data folder. Sift never sends it.
 
-Sift keeps your settings and theme in `preferences.json`, and the encrypted sign-in and keys in `secrets.json`. Both files are in Sift's data folder on your computer.
+Sift keeps your settings and theme in `preferences.json`, and the encrypted sign-in, keys, and LM Studio token in `secrets.json`. Both files are in Sift's data folder on your computer.
 
 ## How to remove your data
 
-Select your address at the top of the window, then select **Sign out**. Sift asks Google to end its access and deletes your sign-in from your computer. To remove your Google client too, select **Sign out and forget the Google client**. Signing out keeps your API keys, sorting settings, and theme. It also keeps the record of the engine you agreed to, which names your Gmail address. To remove that record, select **AI settings**, choose **Off** or an engine that runs on your computer, and save. To remove a key, select **AI settings**, choose Claude or Jev, tick **Forget the saved key**, and save. To remove your preferences, empty the box and save.
+Select your address at the top of the window, then select **Sign out**. Sift asks Google to end its access and deletes your sign-in from your computer. To remove your Google client too, select **Sign out and forget the Google client**. Signing out keeps your API keys, LM Studio token, sorting settings, and theme. It also keeps the record of the engine you agreed to, which names your Gmail address. To remove that record, select **AI settings**, choose **Off** or an engine that runs on your computer, and save. To remove a key, select **AI settings**, choose Claude or Jev, tick **Forget the saved key**, and save. To remove the LM Studio token, choose LM Studio there, clear **LM Studio asks for an API token**, and save. To remove your preferences, empty the box and save.
 
 Signing out doesn't touch the `credentials`, `claude-key`, or `sorting.json` files that an earlier build may have left in Sift's data folder. Delete them yourself.
 

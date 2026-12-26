@@ -79,6 +79,14 @@ export async function startFakeLmStudio(modelKey) {
     behaviour: /** @type {"answer" | "hang" | "refuse" | "drop" | "quit"} */ (
       "answer"
     ),
+    /**
+     * The API token that it asks for, if it does.
+     *
+     * @type {string | null}
+     */
+    token: null,
+    /** Who each connection said it was. */
+    callers: [],
     /** Every message that the SDK sent, apart from who it is. */
     received: [],
     /** How many connections are open. */
@@ -128,8 +136,13 @@ export async function startFakeLmStudio(modelKey) {
         send({ type: "channelClose", channelId });
       },
     };
-    // The first message says who is asking. Everyone may.
-    socket.once("message", () => {
+    // The first message says who is asking, with the two halves of a token.
+    socket.once("message", (greeting) => {
+      const { clientIdentifier, clientPasskey } = JSON.parse(String(greeting));
+      lmStudio.callers.push(clientIdentifier);
+      const token = `sk-lm-${clientIdentifier}:${clientPasskey}`;
+      if (lmStudio.token && token !== lmStudio.token)
+        return send({ success: false, error: "Invalid passkey" });
       send({ success: true });
       socket.on("message", (data) => {
         const message = JSON.parse(String(data));

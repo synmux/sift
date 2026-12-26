@@ -83,6 +83,14 @@ export function createFakeModels() {
     loads: [],
     /** How many connections to LM Studio nobody has closed. */
     lmStudioConnections: 0,
+    /**
+     * The API token that LM Studio asks for, if it does.
+     *
+     * @type {string | null}
+     */
+    lmStudioToken: null,
+    /** The token of each connection to LM Studio, or undefined for none. */
+    lmStudioTokens: [],
     /** Which app answers: `lmstudio`, `daemon` or `bionic`. */
     lmStudioApp: "lmstudio",
     /**
@@ -219,12 +227,21 @@ export function createFakeModels() {
      * What LM Studio's SDK does, as far as Sift uses it.
      *
      * @param {string} address
+     * @param {string} [apiToken]
      * @returns {import("../src/sorting/lm-studio.js").Connection}
      */
-    connectToLmStudio(address) {
+    connectToLmStudio(address, apiToken) {
       models.lmStudioConnections++;
+      models.lmStudioTokens.push(apiToken);
       return {
-        system: { listDownloadedModels: async () => models.downloaded },
+        system: {
+          async listDownloadedModels() {
+            // As SDK 2.1.0 words it, but for the token.
+            if (models.lmStudioToken && apiToken !== models.lmStudioToken)
+              throw new Error(`Failed to authenticate: not ${apiToken}`);
+            return models.downloaded;
+          },
+        },
         llm: {
           async model(modelKey, options) {
             models.loads.push({ address, modelKey, options });

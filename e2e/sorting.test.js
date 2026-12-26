@@ -399,6 +399,70 @@ suite("categories", { concurrency: 3 }, () => {
     assert.deepEqual(faults, []);
   });
 
+  test("LM Studio's API token is off until its box is ticked", async (context) => {
+    const { page, view, faults } = await launchSample(context);
+    await view("Important 8").waitFor();
+    const isSaved = () =>
+      page.evaluate(
+        async () =>
+          (await (await fetch("/api/sorting")).json()).hasLmStudioToken,
+      );
+    const save = async () => {
+      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await page.locator("#dialog").waitFor({ state: "hidden" });
+    };
+    const open = async () => {
+      await page.keyboard.press(",");
+      await page.locator("#sortingForm").waitFor();
+    };
+    const engine = page.getByLabel("LM Studio language model, on this");
+    const box = page.getByLabel("LM Studio asks for an API token");
+    const token = page.getByLabel("LM Studio API token", { exact: true });
+    await open();
+    await engine.check();
+    assert.equal(await box.isChecked(), false);
+    assert.equal(await token.isVisible(), false);
+    await save();
+    assert.equal(await isSaved(), false);
+    // Ticking the box without a token saves nothing.
+    await open();
+    await box.check();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    assert.equal(
+      await token.evaluate((field) => field.matches(":focus:invalid")),
+      true,
+    );
+    assert.equal(await isSaved(), false);
+    await token.fill("sk-lm-nonsense");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.getByText("That doesn’t look like an LM Studio API").waitFor();
+    await token.fill("sk-lm-abcdEFGH:abcdefghijKLMNOP1234");
+    await save();
+    assert.equal(await isSaved(), true);
+    // It never comes back to the page, and needn't be typed again.
+    await open();
+    assert.equal(await box.isChecked(), true);
+    assert.equal(await token.inputValue(), "");
+    await save();
+    assert.equal(await isSaved(), true);
+    // The box counts only while it is on show.
+    await open();
+    await box.uncheck();
+    await page.getByLabel("Ollama language model, on this computer").check();
+    await save();
+    assert.equal(await isSaved(), true);
+    await open();
+    await engine.check();
+    await box.uncheck();
+    assert.equal(await token.isVisible(), false);
+    await save();
+    assert.equal(await isSaved(), false);
+    assert.deepEqual(
+      faults.filter((fault) => !/status of 400/.test(fault)),
+      [],
+    );
+  });
+
   test("leaving a category through the settings ends its selection", async (context) => {
     const { page, view, faults } = await launchSample(context);
     await view("Important 8").waitFor();

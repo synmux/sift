@@ -176,25 +176,19 @@ suite("LM Studio", () => {
     }
   });
 
-  test("LM Studio's wish for an API token has a message of its own", async () => {
-    const { signal } = new AbortController();
-    const models = createFakeModels();
-    models.lmStudio = true;
-    const { ask } = createLmStudioChat({
-      fetcher: createFetcher({ fetch: models.fetch }),
-      connect: (address) => ({
-        ...models.connectToLmStudio(address),
-        system: {
-          // As SDK 2.1.0 words it.
-          listDownloadedModels: async () => {
-            throw new Error("Failed to authenticate: Invalid passkey");
-          },
-        },
-      }),
+  test("LM Studio gets a token only if there is one, and says if it wants another", async () => {
+    const { models, ask } = open();
+    await ask();
+    assert.deepEqual(models.lmStudioTokens, [undefined]);
+    models.lmStudioToken = "sk-lm-right";
+    await assert.rejects(ask(), { code: "lm_studio_locked" });
+    await assert.rejects(ask({ apiKey: "sk-lm-wrong" }), {
+      code: "lm_studio_token_refused",
     });
-    await assert.rejects(ask(emails, { model, preferences: "", signal }), {
-      code: "lm_studio_locked",
-    });
+    assert.deepEqual(models.prompts.length, 1, "nothing more was sent");
+    await ask({ apiKey: "sk-lm-right" });
+    assert.equal(models.lmStudioTokens.at(-1), "sk-lm-right");
+    assert.equal(models.lmStudioConnections, 0);
   });
 
   test("stopping doesn't wait for LM Studio, and is not a failure", async () => {

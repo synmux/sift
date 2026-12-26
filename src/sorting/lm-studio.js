@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { LMStudioClient } from "@lmstudio/sdk";
 import { elapsedMs, log } from "../core/loggers.js";
 import { answerSchema, readAnswer } from "./categories.js";
@@ -29,8 +30,21 @@ const idleSeconds = 5 * 60;
  */
 const countingError = 10;
 
-/** How the SDK's only sign that LM Studio wants an API token begins. */
+/**
+ * How the SDK's only sign begins that LM Studio wants an API token, or another
+ * one.
+ */
 const refusedToken = /^Failed to authenticate/;
+
+/**
+ * Whether a token has the shape of LM Studio's. The SDK throws at any other as
+ * soon as it is given one.
+ *
+ * @param {unknown} token
+ */
+export const isLmStudioToken = (token) =>
+  typeof token === "string" &&
+  /^sk-lm-[a-zA-Z0-9]{8}:[a-zA-Z0-9]{20}$/.test(token);
 
 /**
  * The SDK's messages can list the models that are installed, or repeat what
@@ -43,9 +57,22 @@ const silent = { info() {}, warn() {}, error() {}, debug() {} };
  * Studio itself and can't, it leaves rejections unhandled, and those stop Sift.
  *
  * @param {string} address
+ * @param {string} [apiToken] Only for people who made LM Studio ask for one.
  */
-export const connectToLmStudio = (address) =>
-  new LMStudioClient({ baseUrl: address, logger: silent });
+export const connectToLmStudio = (address, apiToken) =>
+  new LMStudioClient({
+    baseUrl: address,
+    logger: silent,
+    // Left to itself, the SDK would take a token from `LM_API_TOKEN` in the
+    // environment, which the user never gave to Sift. It throws if that has
+    // the wrong shape. So be a guest, as it would be without one.
+    ...(apiToken
+      ? { apiToken }
+      : {
+          clientIdentifier: `guest:${randomUUID()}`,
+          clientPasskey: randomUUID(),
+        }),
+  });
 
 /**
  * What Sift needs of the SDK, so that tests can stand in for it.
@@ -117,7 +144,7 @@ async function request(start, signal) {
  *
  * @param {object} dependencies
  * @param {Pick<import("../core/http.js").Fetcher, "tracedFetch">} dependencies.fetcher
- * @param {(address: string) => Connection} [dependencies.connect]
+ * @param {(address: string, apiToken?: string) => Connection} [dependencies.connect]
  * @param {(usage: Usage) => void} [dependencies.onAnswer] Told what each answer
  *   took, for scoring. The number of tokens says how long the user's
  *   preferences are, so it must not be logged.
@@ -290,7 +317,7 @@ export function createLmStudioChat({
       let connection;
       let step = "connecting";
       try {
-        connection = connect(await findAddress(signal));
+        connection = connect(await findAddress(signal), options.apiKey);
         step = "loading the model";
         const loaded = await loadHere(connection, options.model, signal);
         step = "sorting";
@@ -303,7 +330,9 @@ export function createLmStudioChat({
         options.signal.throwIfAborted();
         if (isSortingError(error)) throw error;
         if (refusedToken.test(error.message))
-          throw sortingError("lm_studio_locked");
+          throw sortingError(
+            options.apiKey ? "lm_studio_token_refused" : "lm_studio_locked",
+          );
         // Not the message, for the reason that the SDK's own logger is silent.
         log.sorting.error("LM Studio failed while {step}", { step });
         throw sortingError("lm_studio_failed");

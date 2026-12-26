@@ -856,6 +856,10 @@ dialog .choice {
   gap: 8px;
   padding: 5px 0;
 }
+/* A box stands alone, where radio buttons come in a list. */
+dialog .choice:has(> [type="checkbox"]) {
+  margin-bottom: 10px;
+}
 dialog .choice input {
   width: auto;
   margin: 0;

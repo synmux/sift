@@ -43,6 +43,7 @@ import { createTestCipher } from "./test-cipher.js";
 
 const claudeKey = "sk-ant-test-key";
 const jevKey = "jev-test-key";
+const lmStudioToken = "sk-lm-abcdEFGH:abcdefghijKLMNOP1234";
 const account = "me@example.com";
 /** Sorting turned on, with an Ollama language model. */
 const useOllama = { ...defaultSettings, enabled: true };
@@ -636,25 +637,85 @@ suite("sorting", () => {
 
   test("the keys are encrypted, kept, never shown, and can be forgotten", async (context) => {
     const { directory, start } = await install(context);
-    await (await start()).configure({ ...useClaude, jevKey }, account);
+    await (
+      await start()
+    ).configure({ ...useClaude, jevKey, lmStudioToken }, account);
     for (const name of await readdir(directory)) {
       const contents = await readFile(join(directory, name));
-      assert.ok(!contents.includes(claudeKey), name);
-      assert.ok(!contents.includes(jevKey), name);
+      for (const key of [claudeKey, jevKey, lmStudioToken])
+        assert.ok(!contents.includes(key), name);
     }
     const sorter = await start();
     const described = await sorter.describe();
     assert.equal(described.hasClaudeKey, true);
     assert.equal(described.hasJevKey, true);
+    assert.equal(described.hasLmStudioToken, true);
     assert.equal(described.provider, "claude");
-    assert.ok(!JSON.stringify(described).includes(claudeKey));
-    assert.ok(!JSON.stringify(described).includes(jevKey));
+    for (const key of [claudeKey, jevKey, lmStudioToken])
+      assert.ok(!JSON.stringify(described).includes(key));
     await sorter.configure({ ...useOllama, forgetClaudeKey: true }, account);
     const afterClaude = await (await start()).describe();
     assert.equal(afterClaude.hasClaudeKey, false);
     assert.equal(afterClaude.hasJevKey, true);
     await sorter.configure({ ...useOllama, forgetJevKey: true }, account);
-    assert.equal((await (await start()).describe()).hasJevKey, false);
+    const afterJev = await (await start()).describe();
+    assert.equal(afterJev.hasJevKey, false);
+    // The last of them is enough to keep the file.
+    assert.equal(afterJev.hasLmStudioToken, true);
+    await sorter.configure(
+      { ...useOllama, forgetLmStudioToken: true },
+      account,
+    );
+    assert.equal((await (await start()).describe()).hasLmStudioToken, false);
+  });
+
+  test("LM Studio's token is optional, and goes only to LM Studio", async (context) => {
+    const { models, start, settle } = await install(context);
+    const sorter = await start({ use: useLmStudio });
+    assert.equal((await sorter.describe()).hasLmStudioToken, false);
+    assert.equal((await settle(sorter)).problem, null);
+    assert.deepEqual([...new Set(models.lmStudioTokens)], [undefined]);
+    // Now it asks for one.
+    models.lmStudioToken = lmStudioToken;
+    await sorter.configure({ ...useLmStudio, preferences: "New" }, account);
+    assert.equal((await settle(sorter)).problem?.code, "lm_studio_locked");
+    await assert.rejects(
+      sorter.configure({ ...useLmStudio, lmStudioToken: "secret" }, account),
+      { code: "lm_studio_token_invalid" },
+    );
+    models.lmStudioTokens.length = 0;
+    await sorter.configure(
+      { ...useLmStudio, lmStudioToken: ` ${lmStudioToken} ` },
+      account,
+    );
+    const sorted = await settle(sorter);
+    assert.equal(sorted.problem, null);
+    assert.equal(sorted.sorted, 40);
+    assert.deepEqual([...new Set(models.lmStudioTokens)], [lmStudioToken]);
+    // Kept for the next start, and when the page leaves the field blank.
+    const asked = models.prompts.length;
+    await sorter.configure({ ...useLmStudio, lmStudioToken: "" }, account);
+    await settle(sorter);
+    assert.equal(models.prompts.length, asked, "nothing is sorted again");
+    assert.equal((await settle(await start())).problem, null);
+    // No other engine is given it.
+    await sorter.configure(useOllama, account);
+    await settle(sorter);
+    assert.ok(!JSON.stringify(models.prompts).includes(lmStudioToken));
+    // Forgetting it leaves sorting on, as LM Studio may have stopped asking.
+    models.lmStudioToken = null;
+    models.lmStudioTokens.length = 0;
+    await sorter.configure(
+      { ...useLmStudio, forgetLmStudioToken: true },
+      account,
+    );
+    const { enabled, hasLmStudioToken } = await sorter.describe();
+    assert.deepEqual(
+      { enabled, hasLmStudioToken },
+      { enabled: true, hasLmStudioToken: false },
+    );
+    assert.equal((await settle(sorter)).problem, null);
+    assert.deepEqual([...new Set(models.lmStudioTokens)], [undefined]);
   });
 
   test("saved keys of an older shape, or that no header could carry, are none", async (context) => {
@@ -672,18 +733,17 @@ suite("sorting", () => {
       {
         claudeKey: `${claudeKey}\n`,
         jevKey: 42,
+        lmStudioToken: "sk-lm-short",
         agreed: { provider: "elsewhere", account },
       },
     ]) {
       await keyStore.save(saved);
       const sorter = await start();
-      const { hasClaudeKey, hasJevKey } = await sorter.describe();
+      const { hasClaudeKey, hasJevKey, hasLmStudioToken } =
+        await sorter.describe();
       assert.deepEqual(
-        { hasClaudeKey, hasJevKey },
-        {
-          hasClaudeKey: false,
-          hasJevKey: false,
-        },
+        { hasClaudeKey, hasJevKey, hasLmStudioToken },
+        { hasClaudeKey: false, hasJevKey: false, hasLmStudioToken: false },
       );
     }
     // Nor does an agreement with an engine Sift doesn't know count for one.
@@ -1536,6 +1596,10 @@ suite("sorting", () => {
         await sorter.configure(use(useLmStudio), account);
         await settle(sorter);
       }
+      // The fake's error repeats the token that it refuses.
+      models.lmStudioToken = "another";
+      await sorter.configure(use({ ...useLmStudio, lmStudioToken }), account);
+      await settle(sorter);
       await sorter.configure(use(useClaude), account);
       await settle(sorter);
       models.claudeStatus = 401;
@@ -1559,6 +1623,8 @@ suite("sorting", () => {
       assert.match(text, /LM Studio refused one email: too long/);
       assert.match(text, /LM Studio failed while sorting/);
       assert.match(text, /Sorting stopped: lm_studio_failed/);
+      assert.match(text, /Sorting stopped: lm_studio_token_refused/);
+      assert.ok(!text.includes(lmStudioToken));
       assert.match(text, /Sorting stopped: claude_key_refused/);
       assert.match(text, /Jev refused one email: 422/);
       assert.match(text, /Sorting stopped: jev_key_refused/);
