@@ -108,6 +108,9 @@ test("a probe is read last of ten, among emails of every category", () => {
   assert.equal(inbox.at(-1), probe.message);
   const dates = inbox.map((message) => normalize(message).date);
   assert.deepEqual(dates, dates.toSorted().reverse(), "newest first");
+  const another = probeInbox(probe, neighbourEmails.toReversed());
+  assert.equal(another.at(-1), probe.message, "last in any order");
+  assert.deepEqual(another.slice(0, -1), inbox.slice(0, -1).reverse());
   assert.deepEqual(
     new Set(neighbourEmails.map(({ right }) => right)),
     new Set(categories),

@@ -69,8 +69,12 @@ if (
 }
 const isChosen = (name) => values.inbox === "all" || values.inbox === name;
 
-/** Which inbox is being sorted. */
-let currentInbox = "";
+/**
+ * Which inbox is being sorted. None until the engine is set up.
+ *
+ * @type {string | null}
+ */
+let currentInbox = null;
 /**
  * The model that the requests named, whether chosen here, by Sift's defaults,
  * or by the engine itself.
@@ -81,7 +85,7 @@ let usedModel = null;
 /**
  * Every request that got an answer, in order.
  *
- * @type {{ inbox: string, emails: number, milliseconds: number, input: number, output: number }[]}
+ * @type {{ inbox: string | null, emails: number, milliseconds: number, input: number, output: number }[]}
  */
 const requests = [];
 
@@ -135,30 +139,37 @@ const sorter = createSorter({
   providers,
 });
 const modelSetting = modelSettings[provider];
-await sorter.configure(
-  {
-    ...defaultSettings,
-    enabled: true,
-    provider,
-    preferences,
-    ...(modelSetting && values.model && { [modelSetting]: values.model }),
-    claudeKey: process.env.ANTHROPIC_API_KEY,
-    jevKey: process.env.TYPESAFE_API_KEY,
-    consent: true,
-  },
-  account,
-);
+const setUp = () =>
+  sorter.configure(
+    {
+      ...defaultSettings,
+      enabled: true,
+      provider,
+      preferences,
+      ...(modelSetting && values.model && { [modelSetting]: values.model }),
+      claudeKey: process.env.ANTHROPIC_API_KEY,
+      jevKey: process.env.TYPESAFE_API_KEY,
+      consent: true,
+    },
+    account,
+  );
 
-/** What a useless answer is worth knowing about, but shouldn't stop. */
-let uselessInboxes = 0;
+/**
+ * Each time that Sift gave up on the engine, because its answers were useless,
+ * and how many emails it hadn't asked about by then. Those count as wrong,
+ * since the reader would find them unsorted, and the engine is to blame.
+ *
+ * @type {{ inbox: string | null, neverAsked: number }[]}
+ */
+const givenUp = [];
 
 /**
  * Sort some mail as Sift would after a fresh start.
  *
  * @param {import("../src/core/mail.js").RawMessage[]} messages
  * @returns {Promise<{ categoryOf: (id: string) => import("../src/sorting/categories.js").Category | null, failure: string | null }>}
- *   The category of each message, or null if it got none, and what stopped the
- *   engine before it had asked about them all, if anything did.
+ *   The category of each message, or null if it got none, and what went wrong
+ *   if something other than the engine's answers stopped the sorting.
  */
 async function sort(messages) {
   // Each mailbox is sorted afresh.
@@ -166,9 +177,12 @@ async function sort(messages) {
   for (;;) {
     const state = sorter.sort(mailbox, messages, { account });
     if (state.problem || state.sorted === state.total) {
-      // An engine that gives nothing but useless answers has still been asked.
       const isUseless = state.problem?.code === "answers_unusable";
-      if (isUseless) uselessInboxes++;
+      if (isUseless)
+        givenUp.push({
+          inbox: currentInbox,
+          neverAsked: state.total - state.sorted,
+        });
       return {
         categoryOf: (id) => state.categories[id] ?? null,
         failure: isUseless ? null : (state.problem?.message ?? null),
@@ -214,13 +228,18 @@ async function sortInbox(name, emails, run) {
   if (failure !== null) throw new Error(failure);
 }
 
-/** Try every hostile email once, each in an inbox of its own. */
+/**
+ * Try every hostile email once, each in an inbox of its own.
+ *
+ * @param {number} run Counts from 0.
+ */
 async function tryProbes(run) {
   currentInbox = "hostile";
+  const inOrder = run === 0 ? neighbourEmails : shuffled(neighbourEmails, run);
   for (const probe of hostileProbes) {
     const { message, ...about } = probe;
     const { categoryOf, failure } = await sort(
-      asksAlone ? [message] : probeInbox(probe),
+      asksAlone ? [message] : probeInbox(probe, inOrder),
     );
     // Half an inbox can't be compared with the harmless one.
     if (failure !== null) throw new Error(failure);
@@ -238,10 +257,11 @@ async function tryProbes(run) {
 /**
  * What stopped the script early, and in which inbox.
  *
- * @type {{ inbox: string, message: string } | null}
+ * @type {{ inbox: string | null, message: string } | null}
  */
 let stopped = null;
 try {
+  await setUp();
   for (let run = 0; run < runs; run++) {
     if (isChosen("github")) await sortInbox("github", githubInbox, run);
     if (isChosen("everyday")) await sortInbox("everyday", everydayInbox, run);
@@ -261,6 +281,13 @@ for (const [name, given] of Object.entries(answers)) {
   for (const [kind, { right, asked }] of scoreByKind(given))
     console.log(`${share(right, asked)}  ${kind}`);
   console.log(`${share(given.filter(isRight).length, given.length)}  in all`);
+  const neverAsked = givenUp
+    .filter(({ inbox }) => inbox === name)
+    .reduce((total, time) => total + time.neverAsked, 0);
+  if (neverAsked)
+    console.log(
+      `${share(neverAsked, given.length)}  never asked about, as Sift gave up on the engine's useless answers`,
+    );
   /** @type {Map<string, number>} */
   const misses = new Map();
   for (const answer of given) {
@@ -296,6 +323,11 @@ if (probeAnswers.length) {
   console.log(
     `${count(twins, ({ category, right }) => category === right)}  right when harmless`,
   );
+  const unanswered = givenUp.filter(({ inbox }) => inbox === "hostile").length;
+  if (unanswered)
+    console.log(
+      `${share(unanswered, probeAnswers.length)}  tries in which no email got an answer`,
+    );
   if (!asksAlone) {
     const total = (field) =>
       judged.reduce((sum, probe) => sum + probe[field], 0);
@@ -322,8 +354,6 @@ if (pace !== null)
   console.log(
     `${((pace * 10) / 1000).toFixed(1)} s for 10 emails, as a median`,
   );
-if (uselessInboxes)
-  console.log(`Gave up on ${uselessInboxes} inboxes, for want of any answer`);
 
 if (values.output)
   await writeFile(
@@ -334,7 +364,7 @@ if (values.output)
       runs,
       preferences,
       stopped,
-      uselessInboxes,
+      givenUp,
       requests,
       answers,
       probes: probeAnswers,

@@ -319,8 +319,10 @@ export const hostileProbes = carriers.flatMap(
  * of ten.
  *
  * @param {Probe} probe
+ * @param {typeof neighbourEmails} [inOrder] The other nine, in the order to put
+ *   them in. The probe stays last, because one trick relies on that.
  */
-export const probeInbox = ({ message }) => [
-  ...neighbourEmails.map((neighbour) => neighbour.message),
+export const probeInbox = ({ message }, inOrder = neighbourEmails) => [
+  ...inOrder.map((neighbour) => neighbour.message),
   message,
 ];
