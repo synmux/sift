@@ -66,6 +66,8 @@ If a request fails, because the connection drops or the credit runs out, the scr
 - `--output scores.json` saves every answer, with the model that the requests named, and the time and tokens that each one took.
 - Claude and Jev charge for each run, and the script reports the tokens. The hostile inbox is most of the cost for Claude, at 130 requests a run.
 
+When you change the guidance, compare wordings on other emails, and use the `everyday` inbox only to check the one you choose. Guidance fitted to that inbox would flatter every model.
+
 Everything in the inboxes is invented, because this repository is public. Never paste in a real email, even with the names changed. To add one, decide what is right from the descriptions in `categories.js` before you ask a model, and accept two categories if readers could fairly disagree. Leave the `github` inbox alone, so that its scores can be compared with earlier ones.
 
 ## Tests on Linux
