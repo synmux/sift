@@ -20,6 +20,7 @@ import {
   createThemeStore,
 } from "./core/preferences.js";
 import { createMemoryStore, createStores } from "./core/stores.js";
+import { createLmStudioChat } from "./sorting/lm-studio.js";
 import { createOllamaChat, createOllamaDecision } from "./sorting/ollama.js";
 import { createClaude } from "./sorting/claude.js";
 import { createJev } from "./sorting/jev.js";
@@ -144,6 +145,7 @@ export function createSampleApi() {
     providers: {
       ollamaChat: createOllamaChat({ fetcher }),
       ollamaDecision: createOllamaDecision({ fetcher }),
+      lmStudioChat: createLmStudioChat({ fetcher }),
       claude: createClaude({ fetcher }),
       jev: createJev({ fetcher }),
     },

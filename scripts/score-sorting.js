@@ -8,6 +8,7 @@ import { normalize } from "../src/core/mail.js";
 import { knownCategory } from "../src/sorting/categories.js";
 import { createClaude } from "../src/sorting/claude.js";
 import { createJev } from "../src/sorting/jev.js";
+import { createLmStudioChat } from "../src/sorting/lm-studio.js";
 import {
   createOllamaChat,
   createOllamaDecision,
@@ -32,8 +33,9 @@ import {
   shuffled,
 } from "./scoring.js";
 
-const usage = `Usage: node scripts/score-sorting.js <ollamaChat|ollamaDecision|claude|jev>
-  [--model name] [--inbox github|everyday|hostile|all] [--runs count]
+const usage = `Usage: node scripts/score-sorting.js
+  <ollamaChat|ollamaDecision|lmStudioChat|claude|jev> [--model name]
+  [--inbox github|everyday|hostile|all] [--runs count]
   [--preferences text] [--output file]`;
 
 const { positionals, values } = parseArgs({
@@ -54,6 +56,7 @@ const preferences = values.preferences.trim();
 const modelSettings = {
   ollamaChat: "ollamaChatModel",
   ollamaDecision: "ollamaDecisionModel",
+  lmStudioChat: "lmStudioChatModel",
   claude: "claudeModel",
   jev: null,
 };
@@ -118,6 +121,14 @@ const fetcher = createFetcher({
 const providers = {
   ollamaChat: createOllamaChat({ fetcher }),
   ollamaDecision: createOllamaDecision({ fetcher }),
+  lmStudioChat: createLmStudioChat({
+    fetcher,
+    // Its answers don't come through the fetcher.
+    onAnswer({ model, ...request }) {
+      usedModel = model;
+      requests.push({ inbox: currentInbox, ...request });
+    },
+  }),
   claude: createClaude({ fetcher }),
   jev: createJev({ fetcher }),
 };
@@ -149,6 +160,10 @@ const setUp = () =>
       ...(modelSetting && values.model && { [modelSetting]: values.model }),
       claudeKey: process.env.ANTHROPIC_API_KEY,
       jevKey: process.env.TYPESAFE_API_KEY,
+      // Other programs put placeholders in this, which only matter here.
+      ...(provider === "lmStudioChat" && {
+        lmStudioToken: process.env.LM_API_TOKEN,
+      }),
       consent: true,
     },
     account,
@@ -222,7 +237,7 @@ async function sortInbox(name, emails, run) {
     category: categoryOf(message.id),
     // As the sorter decides it.
     isKnown: !preferences && knownCategory(normalize(message)) !== null,
-    about: `from ${message.payload.headers[0].value}: ${message.snippet?.slice(0, 70)}`,
+    about: `from ${message.payload.headers[0].value}: ${message.snippet?.slice(0, 70).toWellFormed()}`,
   }));
   answers[name].push(...markable(given, failure === null));
   if (failure !== null) throw new Error(failure);

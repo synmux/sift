@@ -79,14 +79,15 @@ Sift can ask a model to sort your unread mail into categories. Sorting is off un
 | `newsletter`   | Articles, digests, and other reading you subscribed to                                   |
 | `bulk`         | Marketing, promotions, surveys, and unwanted mail                                        |
 
-Select **AI settings** or press `,` to choose an engine, or **Off** to turn sorting off. There are four engines:
+Select **AI settings** or press `,` to choose an engine, or **Off** to turn sorting off. There are five engines:
 
-| Engine                | Where it runs    | What you need                                |
-| --------------------- | ---------------- | -------------------------------------------- |
-| Ollama language model | On your computer | [Ollama](https://ollama.com) 0.30.6 or later |
-| Ollama decision model | On your computer | A recent version of Ollama                   |
-| Claude                | Anthropic        | An Anthropic API key                         |
-| Jev                   | TypeSafe         | A TypeSafe API key                           |
+| Engine                   | Where it runs    | What you need                                        |
+| ------------------------ | ---------------- | ---------------------------------------------------- |
+| Ollama language model    | On your computer | [Ollama](https://ollama.com) 0.30.6 or later         |
+| Ollama decision model    | On your computer | A recent version of Ollama                           |
+| LM Studio language model | On your computer | A recent version of [LM Studio](https://lmstudio.ai) |
+| Claude                   | Anthropic        | An Anthropic API key                                 |
+| Jev                      | TypeSafe         | A TypeSafe API key                                   |
 
 A language model reads a batch of emails and writes back a category for each. A decision model is built to choose from a fixed list, and Sift asks it about one email at a time.
 
@@ -115,6 +116,20 @@ ollama pull pplx-decider-flash:4b
 
 For either engine, you can type the name of another model that you have downloaded. Sift refuses models that run in Ollama's cloud.
 
+### LM Studio
+
+The default model is `google/gemma-4-e4b-qat`, the same one as Ollama's, at about 6 GB. Download it in LM Studio, or from a terminal:
+
+```sh
+lms get google/gemma-4-e4b-qat
+```
+
+Keep LM Studio open while Sift sorts. You don't need to turn on its server or load the model first. To use another language model that you have downloaded, type its name as `lms ls` lists it.
+
+Sift uses only models on this computer. If LM Link connects LM Studio to your other devices, Sift never uses the models on those. It doesn't use LM Studio Bionic either, which is a separate app whose models can be in the cloud.
+
+LM Studio doesn't ask for an API token unless you turn on **Require Authentication** in its **Server Settings**. If you do, create a token there with **Manage Tokens**. Then, in Sift's **AI settings**, tick **LM Studio asks for an API token** and paste it. Clear the box to make Sift forget the token.
+
 ### Claude and Jev
 
 These two send part of each unread message to another company, so Sift asks you to agree first. Your agreement covers one engine and one Gmail account, and Sift asks again whenever you save the settings, or when a new version would send more.
@@ -139,7 +154,7 @@ Your mail goes between Google and your computer. If you choose to sort it with C
 
 ## Where Sift keeps its files
 
-Sift keeps your settings, sign-in, and API keys in its data folder:
+Sift keeps your settings, sign-in, API keys, and any LM Studio token in its data folder:
 
 | System  | Folder                               |
 | ------- | ------------------------------------ |
@@ -148,7 +163,7 @@ Sift keeps your settings, sign-in, and API keys in its data folder:
 | Linux   | `~/.config/Sift`                     |
 
 - `preferences.json` holds your theme and sorting settings. A mistake in a hand edit turns sorting off. To fix it, select **AI settings**, choose an engine, check the rest, and save.
-- `secrets.json` holds your sign-in and API keys, encrypted for your account on this computer. Sift can't read a copy of it on another computer, so sign in and enter your keys again there.
+- `secrets.json` holds your sign-in, API keys, and LM Studio token, encrypted for your account on this computer. Sift can't read a copy of it on another computer, so sign in and enter your keys again there.
 - To find the logs, select **Help**, then **Open Logs**.
 
 Builds from before 24 December 2026 used files called `credentials`, `claude-key`, and `sorting.json`. Sift no longer reads them, so you can delete them.
@@ -168,12 +183,19 @@ Builds from before 24 December 2026 used files called `credentials`, `claude-key
 | "Add a Claude API key first" or "Add a Jev API key first"                                  | Select **AI settings**, paste your key, and save.                                                                                             |
 | "That doesn't look like a Claude API key" or "a Jev API key"                               | Copy the whole key again, with no spaces inside it.                                                                                           |
 | "Claude refused this API key" or "TypeSafe refused this API key"                           | Check the key on the company's site, or create another.                                                                                       |
-| "Sift needs your agreement before it sends this account's mail to Claude" or "to TypeSafe" | Select **AI settings**, read what Sift will send, then select **Agree and send mail**. Or choose an Ollama engine.                            |
+| "Sift needs your agreement before it sends this account's mail to Claude" or "to TypeSafe" | Select **AI settings**, read what Sift will send, then select **Agree and send mail**. Or choose an engine that runs on your computer.        |
 | "TypeSafe is busy, or you've reached its limit"                                            | Wait, then refresh.                                                                                                                           |
 | "Couldn't reach TypeSafe"                                                                  | Check your connection, then refresh.                                                                                                          |
 | "Jev couldn't sort your mail"                                                              | Refresh to try again. If it keeps happening, choose another engine.                                                                           |
 | "Ollama isn't running"                                                                     | Start or install Ollama, then refresh.                                                                                                        |
 | "That Ollama model runs in the cloud"                                                      | Choose a model that runs on your computer.                                                                                                    |
+| "LM Studio isn't open"                                                                     | Open, install or update LM Studio, then refresh.                                                                                              |
+| "LM Studio doesn't have this model"                                                        | Download the model with `lms get`, or type the name of one that `lms ls` lists, then refresh.                                                 |
+| "That LM Studio model is on another of your devices"                                       | Download the model on this computer, or choose one that is here.                                                                              |
+| "That LM Studio model can't sort mail"                                                     | Name a language model. Sift can't use LM Studio's embedding or decision models.                                                               |
+| "LM Studio wants an API token"                                                             | Create a token in LM Studio, then add it in **AI settings**. See [LM Studio](#lm-studio).                                                     |
+| "That doesn't look like an LM Studio API token"                                            | Copy the whole token again. It begins with `sk-lm-` and has a colon in the middle. LM Studio shows it only once, so you may need a new one.   |
+| "LM Studio refused this API token"                                                         | Check that LM Studio still lists the token under **Manage Tokens**, or create another.                                                        |
 | "Your Claude account has no API credit"                                                    | Add credit on Anthropic's site, then refresh.                                                                                                 |
 | "The model's answers made no sense"                                                        | Choose a different model.                                                                                                                     |
 | "Google signed you in without access to Gmail"                                             | Sign in again, and leave Gmail access ticked on Google's page.                                                                                |

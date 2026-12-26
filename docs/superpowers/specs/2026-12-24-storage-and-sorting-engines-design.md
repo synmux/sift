@@ -10,6 +10,7 @@
 > - The button that opens the dialog is called **AI settings**, not **Categories**.
 > - Unit tests run on Node 26, not 24, and `@types/node` is at `^26`.
 > - The default language model is `gemma4:e4b-it-qat`, not `inkling-2-mini:26b-a5b-dflash2-nvfp4`.
+> - There is a fifth engine, an LM Studio language model, in `src/sorting/lm-studio.js`. It can have an API token, which is kept with the keys.
 
 ## Intent
 

@@ -19,6 +19,7 @@ import {
 import { createClaude } from "../src/sorting/claude.js";
 import { createDecider } from "../src/sorting/decision.js";
 import { createJev, jevModel } from "../src/sorting/jev.js";
+import { createLmStudioChat } from "../src/sorting/lm-studio.js";
 import {
   createOllamaCalls,
   createOllamaChat,
@@ -42,10 +43,12 @@ import { createTestCipher } from "./test-cipher.js";
 
 const claudeKey = "sk-ant-test-key";
 const jevKey = "jev-test-key";
+const lmStudioToken = "sk-lm-abcdEFGH:abcdefghijKLMNOP1234";
 const account = "me@example.com";
 /** Sorting turned on, with an Ollama language model. */
 const useOllama = { ...defaultSettings, enabled: true };
 const useDecision = { ...useOllama, provider: "ollamaDecision" };
+const useLmStudio = { ...useOllama, provider: "lmStudioChat" };
 const useClaude = {
   ...useOllama,
   provider: "claude",
@@ -104,6 +107,7 @@ async function install(context, cipher = createTestCipher()) {
   context.after(() => rm(directory, { recursive: true, maxRetries: 5 }));
   const models = createFakeModels();
   models.ollama = true;
+  models.lmStudio = true;
   // Retries happen at once, so that tests of them stay quick.
   const fetcher = createFetcher({ fetch: models.fetch, sleep: async () => {} });
   const mailbox = createMockMailbox();
@@ -142,6 +146,10 @@ async function install(context, cipher = createTestCipher()) {
         providers: {
           ollamaChat: createOllamaChat({ fetcher }),
           ollamaDecision: createOllamaDecision({ fetcher }),
+          lmStudioChat: createLmStudioChat({
+            fetcher,
+            connect: models.connectToLmStudio,
+          }),
           claude: createClaude({ fetcher }),
           jev: createJev({ fetcher }),
           ...providers,
@@ -629,25 +637,117 @@ suite("sorting", () => {
 
   test("the keys are encrypted, kept, never shown, and can be forgotten", async (context) => {
     const { directory, start } = await install(context);
-    await (await start()).configure({ ...useClaude, jevKey }, account);
+    await (
+      await start()
+    ).configure({ ...useClaude, jevKey, lmStudioToken }, account);
     for (const name of await readdir(directory)) {
       const contents = await readFile(join(directory, name));
-      assert.ok(!contents.includes(claudeKey), name);
-      assert.ok(!contents.includes(jevKey), name);
+      for (const key of [claudeKey, jevKey, lmStudioToken])
+        assert.ok(!contents.includes(key), name);
     }
     const sorter = await start();
     const described = await sorter.describe();
     assert.equal(described.hasClaudeKey, true);
     assert.equal(described.hasJevKey, true);
+    assert.equal(described.hasLmStudioToken, true);
     assert.equal(described.provider, "claude");
-    assert.ok(!JSON.stringify(described).includes(claudeKey));
-    assert.ok(!JSON.stringify(described).includes(jevKey));
+    for (const key of [claudeKey, jevKey, lmStudioToken])
+      assert.ok(!JSON.stringify(described).includes(key));
     await sorter.configure({ ...useOllama, forgetClaudeKey: true }, account);
     const afterClaude = await (await start()).describe();
     assert.equal(afterClaude.hasClaudeKey, false);
     assert.equal(afterClaude.hasJevKey, true);
     await sorter.configure({ ...useOllama, forgetJevKey: true }, account);
-    assert.equal((await (await start()).describe()).hasJevKey, false);
+    const afterJev = await (await start()).describe();
+    assert.equal(afterJev.hasJevKey, false);
+    // The last of them is enough to keep the file.
+    assert.equal(afterJev.hasLmStudioToken, true);
+    await sorter.configure(
+      { ...useOllama, forgetLmStudioToken: true },
+      account,
+    );
+    assert.equal((await (await start()).describe()).hasLmStudioToken, false);
+  });
+
+  test("each engine is given its own key, and no other", async (context) => {
+    const { start, settle } = await install(context);
+    const own = {
+      ollamaChat: undefined,
+      ollamaDecision: undefined,
+      lmStudioChat: lmStudioToken,
+      claude: claudeKey,
+      jev: jevKey,
+    };
+    const given = {};
+    const providers = Object.fromEntries(
+      Object.keys(own).map((name) => [
+        name,
+        {
+          batchSize: 100,
+          async ask(emails, { apiKey }) {
+            given[name] = apiKey;
+            return emails.map(() => "bulk");
+          },
+        },
+      ]),
+    );
+    const sorter = await start({ providers });
+    // Every key is saved before any engine is asked.
+    const saved = { claudeKey, jevKey, lmStudioToken };
+    await sorter.configure({ ...useOllama, enabled: false, ...saved }, account);
+    for (const provider of Object.keys(own)) {
+      await sorter.configure(
+        { ...useOllama, provider, consent: true },
+        account,
+      );
+      assert.equal((await settle(sorter)).problem, null, provider);
+    }
+    assert.deepEqual(given, own);
+  });
+
+  test("LM Studio's token is optional, and is kept until forgotten", async (context) => {
+    const { models, start, settle } = await install(context);
+    const sorter = await start({ use: useLmStudio });
+    assert.equal((await sorter.describe()).hasLmStudioToken, false);
+    assert.equal((await settle(sorter)).problem, null);
+    assert.deepEqual([...new Set(models.lmStudioTokens)], [undefined]);
+    // Now it asks for one.
+    models.lmStudioToken = lmStudioToken;
+    await sorter.configure({ ...useLmStudio, preferences: "New" }, account);
+    assert.equal((await settle(sorter)).problem?.code, "lm_studio_locked");
+    await assert.rejects(
+      sorter.configure({ ...useLmStudio, lmStudioToken: "secret" }, account),
+      { code: "lm_studio_token_invalid" },
+    );
+    models.lmStudioTokens.length = 0;
+    await sorter.configure(
+      { ...useLmStudio, lmStudioToken: ` ${lmStudioToken} ` },
+      account,
+    );
+    const sorted = await settle(sorter);
+    assert.equal(sorted.problem, null);
+    assert.equal(sorted.sorted, 40);
+    assert.deepEqual([...new Set(models.lmStudioTokens)], [lmStudioToken]);
+    // Kept for the next start, and when the page leaves the field blank.
+    const asked = models.prompts.length;
+    await sorter.configure({ ...useLmStudio, lmStudioToken: "" }, account);
+    await settle(sorter);
+    assert.equal(models.prompts.length, asked, "nothing is sorted again");
+    assert.equal((await settle(await start())).problem, null);
+    // Forgetting it leaves sorting on, as LM Studio may have stopped asking.
+    models.lmStudioToken = null;
+    models.lmStudioTokens.length = 0;
+    await sorter.configure(
+      { ...useLmStudio, forgetLmStudioToken: true },
+      account,
+    );
+    const { enabled, hasLmStudioToken } = await sorter.describe();
+    assert.deepEqual(
+      { enabled, hasLmStudioToken },
+      { enabled: true, hasLmStudioToken: false },
+    );
+    assert.equal((await settle(sorter)).problem, null);
+    assert.deepEqual([...new Set(models.lmStudioTokens)], [undefined]);
   });
 
   test("saved keys of an older shape, or that no header could carry, are none", async (context) => {
@@ -665,18 +765,17 @@ suite("sorting", () => {
       {
         claudeKey: `${claudeKey}\n`,
         jevKey: 42,
+        lmStudioToken: "sk-lm-short",
         agreed: { provider: "elsewhere", account },
       },
     ]) {
       await keyStore.save(saved);
       const sorter = await start();
-      const { hasClaudeKey, hasJevKey } = await sorter.describe();
+      const { hasClaudeKey, hasJevKey, hasLmStudioToken } =
+        await sorter.describe();
       assert.deepEqual(
-        { hasClaudeKey, hasJevKey },
-        {
-          hasClaudeKey: false,
-          hasJevKey: false,
-        },
+        { hasClaudeKey, hasJevKey, hasLmStudioToken },
+        { hasClaudeKey: false, hasJevKey: false, hasLmStudioToken: false },
       );
     }
     // Nor does an agreement with an engine Sift doesn't know count for one.
@@ -745,6 +844,27 @@ suite("sorting", () => {
     assert.equal(described.provider, "ollamaChat");
     assert.equal(described.hasJevKey, true);
     assert.equal(described.hasClaudeKey, false);
+  });
+
+  test("a wrong token for LM Studio doesn't stop another engine", async (context) => {
+    const { models, start, settle } = await install(context);
+    models.lmStudioToken = lmStudioToken;
+    const sorter = await start({ use: useOllama });
+    // Typed for later, and LM Studio shows a token only once.
+    await sorter.configure({ ...useOllama, lmStudioToken }, account);
+    for (const change of [useOllama, { ...useLmStudio, enabled: false }]) {
+      const wrong = { ...change, lmStudioToken: "secret" };
+      await sorter.configure(wrong, account);
+      const { provider, enabled } = await sorter.describe();
+      assert.deepEqual(
+        { provider, enabled },
+        { provider: change.provider, enabled: change.enabled },
+      );
+    }
+    // The one that was saved is still there.
+    await sorter.configure(useLmStudio, account);
+    assert.equal((await settle(sorter)).problem, null);
+    assert.deepEqual([...new Set(models.lmStudioTokens)], [lmStudioToken]);
   });
 
   test("settings that fail to load do not lose the saved keys", async () => {
@@ -1128,7 +1248,13 @@ suite("sorting", () => {
         .map(({ preview }) => preview)
         .sort();
     const others = previewsOf(githubInbox.filter((email) => !isOwn(email)));
-    for (const use of [useOllama, useDecision, useClaude, useJev]) {
+    for (const use of [
+      useOllama,
+      useDecision,
+      useLmStudio,
+      useClaude,
+      useJev,
+    ]) {
       const { models, start, settle } = await install(context);
       const sorter = await start({ use });
       const { categories: given, sorted } = await settle(sorter, inbox);
@@ -1386,7 +1512,13 @@ suite("sorting", () => {
   test("preferences reach every engine, and changing them sorts again", async (context) => {
     const preferences = "Emails from dependabot are never important.";
     const changed = "Anything from my bank is important.";
-    for (const use of [useOllama, useDecision, useClaude, useJev]) {
+    for (const use of [
+      useOllama,
+      useDecision,
+      useLmStudio,
+      useClaude,
+      useJev,
+    ]) {
       const { models, start, settle } = await install(context);
       const sorter = await start();
       /** Save some preferences, sort, and return what was newly sent. */
@@ -1400,7 +1532,7 @@ suite("sorting", () => {
       const carries = (sent, text) => {
         assert.ok(sent.length > 0, use.provider);
         for (const { to, body } of sent)
-          if (to === "ollama" || to === "claude") {
+          if (["ollama", "lm-studio", "claude"].includes(to)) {
             const system =
               to === "claude" ? body.system : body.messages[0].content;
             assert.ok(
@@ -1445,6 +1577,31 @@ suite("sorting", () => {
     }
   });
 
+  test("settings saved before Sift knew LM Studio are kept", async (context) => {
+    const { start } = await install(context);
+    const { lmStudioChatModel, ...older } = {
+      ...useDecision,
+      preferences: "Emails from dependabot are never important.",
+    };
+    const sorter = await start({
+      settingsSection: (section) => ({ ...section, read: () => older }),
+    });
+    const { enabled, provider, preferences, ...rest } = await sorter.describe();
+    assert.deepEqual(
+      { enabled, provider, preferences },
+      {
+        enabled: true,
+        provider: "ollamaDecision",
+        preferences: older.preferences,
+      },
+    );
+    assert.equal(rest.lmStudioChatModel, lmStudioChatModel);
+    // From the page, though, every setting has to be there.
+    await assert.rejects(sorter.configure(older, account), {
+      code: "settings_invalid",
+    });
+  });
+
   test("preferences are kept, up to 2,000 characters", async (context) => {
     const { start } = await install(context);
     const sorter = await start();
@@ -1479,6 +1636,23 @@ suite("sorting", () => {
       await sorter.configure(use({ ...useDecision, enabled: false }), account);
       await sorter.configure(use(useDecision), account);
       await settle(sorter);
+      await sorter.configure(use(useLmStudio), account);
+      await settle(sorter);
+      // LM Studio's errors can repeat what they were sent, too.
+      for (const tokens of [9000, 300]) {
+        models.tokensOf = () => tokens;
+        models.lmStudioErrorOf = () => new Error(`No: ${preferences}`);
+        await sorter.configure(
+          use({ ...useLmStudio, enabled: false }),
+          account,
+        );
+        await sorter.configure(use(useLmStudio), account);
+        await settle(sorter);
+      }
+      // The fake's error repeats the token that it refuses.
+      models.lmStudioToken = "another";
+      await sorter.configure(use({ ...useLmStudio, lmStudioToken }), account);
+      await settle(sorter);
       await sorter.configure(use(useClaude), account);
       await settle(sorter);
       models.claudeStatus = 401;
@@ -1499,6 +1673,11 @@ suite("sorting", () => {
       const text = capture.records.map(recordText).join("\n");
       assert.match(text, /Sorted 10 messages/);
       assert.match(text, /Ollama refused one email: 400/);
+      assert.match(text, /LM Studio refused one email: too long/);
+      assert.match(text, /LM Studio failed while sorting/);
+      assert.match(text, /Sorting stopped: lm_studio_failed/);
+      assert.match(text, /Sorting stopped: lm_studio_token_refused/);
+      assert.ok(!text.includes(lmStudioToken));
       assert.match(text, /Sorting stopped: claude_key_refused/);
       assert.match(text, /Jev refused one email: 422/);
       assert.match(text, /Sorting stopped: jev_key_refused/);

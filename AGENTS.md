@@ -30,6 +30,7 @@ flowchart LR
   client --> google["Gmail API"]
   api --> sorter["src/sorting/sorter.js"]
   sorter --> chat["Ollama language model (local)"]
+  sorter --> lmStudio["LM Studio language model (local)"]
   sorter --> claude["Claude API"]
   sorter --> decision["decision.js"]
   decision --> ollama["Ollama decision model (local)"]
@@ -42,7 +43,7 @@ flowchart LR
 | --------------- | ------------------------------------------------------------------------------ |
 | `src/core/`     | Mail, Gmail, actions, API routes, stores, and logging. Never imports Electron. |
 | `src/auth/`     | Google sign-in, saved credentials, and the session. Never imports Electron.    |
-| `src/sorting/`  | Categories, the four engines, and their settings. Never imports Electron.      |
+| `src/sorting/`  | Categories, the five engines, and their settings. Never imports Electron.      |
 | `src/electron/` | The window, menu, secret storage, updates, and startup.                        |
 | `ui/`           | The page. Add a new file to the list in `src/core/assets.js` or it won't load. |
 | `scripts/`      | Starting Sift from source, scoring engines, and the check on a packaged app.   |
@@ -65,7 +66,7 @@ Modules export factories that take their dependencies, such as `createSession({ 
 - **Real Gmail is for the desktop app.** The development server has no authentication, so it serves only the sample inbox. It refuses API requests that come from other websites because it can hold a paid API key.
 - **The inbox changes while people act.** Capture message IDs when a dialog opens. After a failure, put the cursor back where it was with `keepPlace`. Read labels through `mailbox.current` before you change them, because undo depends on them.
 - **Models only label mail.** Nothing in `src/sorting/` may change mail or reach an action, because emails can try to instruct the model. Send a model only what `describeEmail` returns (or `describeMail`, which numbers several emails for a language model), plus the user's sorting preferences. The preferences are trusted text from the user, so they go only in instructions, never alongside the mail, and never in a decision request's `state`.
-- **Mail leaves this computer only with consent.** Claude and Jev each need `consent` every time their settings are saved, and each agreement covers that engine, one Gmail account, and what the page said would be sent. When you send a provider more, update the `#disclosure` paragraph in `ui/sorting.js` and `PRIVACY.md`, and raise `disclosure` in `sorter.js` so that Sift asks again. Raise it on every such push, because people can run the builds from CI. Ollama models that run in the cloud are refused.
+- **Mail leaves this computer only with consent.** Claude and Jev each need `consent` every time their settings are saved, and each agreement covers that engine, one Gmail account, and what the page said would be sent. When you send a provider more, update the `#disclosure` paragraph in `ui/sorting.js` and `PRIVACY.md`, and raise `disclosure` in `sorter.js` so that Sift asks again. Raise it on every such push, because people can run the builds from CI. Ollama models that run in the cloud are refused, and so are LM Studio models on the user's other devices.
 - **Claude uses an API key.** Anthropic's terms don't let an app route requests through a user's subscription, so don't add Claude sign-in or call their `claude` command.
 - **Only the user can retry failed messages.** The sorter counts messages that got no category. It doesn't ask about them again by itself because another request can cost money. The user's request covers one run, so messages that it doesn't reach stay failed.
 - **Drawing must not move the focus.** The page redraws every second while mail loads. Use `redraw` in `ui/dom.js` for anything that redraws, and give each item a `data-key`.
@@ -83,6 +84,9 @@ Modules export factories that take their dependencies, such as `createSession({ 
 - Electron 46 removed the synchronous `safeStorage` methods, so only the asynchronous ones exist. Sift pins a 46 beta until `46.0.0` ships.
 - `GET /api/categories` starts the Gmail load if nothing has loaded, so the page must not call it before the user presses **Load my inbox**.
 - Decision models answer only on `/v1/systemone`. Ollama's `/api/chat` returns 400 for them.
+- LM Studio's HTTP API can't keep mail on this computer. With LM Link, it passes requests to the user's other devices, prefers the one that they chose, and never says which device answered. A request that names an unknown model is answered by any that is loaded. Sift therefore uses LM Studio's SDK, always with `deviceIdentifier: null`, and checks where the model is before it sends mail. LM Studio Bionic, a separate app with models in the cloud, can answer the same SDK. Only `/lms-status` tells them apart, by its `package`, and LM Studio's other server answers 200 to any path.
+- LM Studio's SDK needs an address. Left to find LM Studio itself, it leaves rejections unhandled when it can't, and those stop Sift. Its errors have no codes, and their text can list the user's models, so never log them. When a request is aborted, it returns an empty answer instead of throwing. It also keeps listening to a request's signal after the request ends, and throws where nothing can catch it if that signal is aborted once the connection is closed. Make each request through `request` in `lm-studio.js`, which prevents that. It throws at an API token of the wrong shape, so check one with `isLmStudioToken` first. Given no token, it takes `LM_API_TOKEN` from the environment, so `connectToLmStudio` makes Sift a guest instead.
+- LM Studio puts an answer in `reasoningContent`, even one with no thinking in it, unless `enableThinking` is false.
 - Importing `electron` in plain Node tries to download Electron, and so does `electron-store`. Unit tests pass `conf` to `createStores`.
 - electron-store registers an `ipcMain` listener when constructed. With no preload and a sandboxed window, the page can't reach it. Never call `Store.initRenderer()`, and don't add a preload to "fix" the "no IPC" rule.
 - GitHub's `X-GitHub-Reason` says why someone follows a thread, not what the email asks. A review request leaves `review_requested` on every later email about that pull request, so only `knownCategory` skips the model, and only for the reader's own activity. GitHub calls the reader's own pushes `push`, not `your_activity`, so compare the accounts instead. Its documentation doesn't mention these headers.

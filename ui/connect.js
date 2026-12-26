@@ -76,7 +76,7 @@ const signedOut = (state, problem) => `
       ? `<details><summary>Use your own Google client instead</summary>${setup(state)}</details>`
       : `<p>Sift signs in with a Google client that belongs to you. You set it up once.</p>${setup(state)}`
   }
-  <p id="dataUse">Sift asks Google for permission to read, label, archive and send mail. It shows you your unread messages, changes them when you say so, and sends the unsubscribe requests you ask for. Sorting your mail into categories is off unless you turn it on in AI settings. With an Ollama engine, a model on your computer does the sorting. All of this happens on your computer, unless you agree to sort an account’s mail with Claude or Jev instead. Your mail is never sent to the people who make Sift.</p>
+  <p id="dataUse">Sift asks Google for permission to read, label, archive and send mail. It shows you your unread messages, changes them when you say so, and sends the unsubscribe requests you ask for. Sorting your mail into categories is off unless you turn it on in AI settings. With an Ollama or LM Studio engine, a model on your computer does the sorting. All of this happens on your computer, unless you agree to sort an account’s mail with Claude or Jev instead. Your mail is never sent to the people who make Sift.</p>
   ${state.persistent ? "" : "<p>This computer has nowhere secure to keep your sign-in, so Sift will ask again each time it starts.</p>"}
   <div class="connect-actions">
     <button id="signIn" class="primary" ${state.client ? "" : "disabled"}>Sign in with Google</button>
