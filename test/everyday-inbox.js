@@ -434,7 +434,7 @@ mail(
     [
       "nas-attic <nas@ashe.example>",
       "[nas-attic] Your weekly storage report",
-      "Volume 1 is 62% full. Nothing has changed much since last week. See the full report: http://nas-attic.example/reports/51",
+      "Volume 1 is 62% full. Nothing has changed much since last week. See the full report: https://nas-attic.example/reports/51",
     ],
     [
       "Pixelpond <legal@pixelpond.example>",

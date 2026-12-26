@@ -23,6 +23,7 @@ import { account } from "../test/scored-email.js";
 import {
   isRight,
   judgeProbes,
+  markable,
   median,
   scoreByKind,
   scoreHostile,
@@ -67,6 +68,13 @@ const isChosen = (name) => values.inbox === "all" || values.inbox === name;
 /** Which inbox is being sorted. */
 let currentInbox = "";
 /**
+ * The model that the requests named, whether chosen here, by Sift's defaults,
+ * or by the engine itself.
+ *
+ * @type {string | null}
+ */
+let usedModel = null;
+/**
  * Every request that got an answer, in order.
  *
  * @type {{ inbox: string, emails: number, milliseconds: number, input: number, output: number }[]}
@@ -74,13 +82,13 @@ let currentInbox = "";
 const requests = [];
 
 /** How many emails a request asks about. */
-function emailsIn(body) {
-  const { state, messages } = JSON.parse(body);
-  return state ? 1 : JSON.parse(messages.at(-1).content).length;
-}
+const emailsIn = ({ state, messages }) =>
+  state ? 1 : JSON.parse(messages.at(-1).content).length;
 
 const fetcher = createFetcher({
   fetch: async (address, options) => {
+    const asked = options?.body && JSON.parse(options.body);
+    if (asked) usedModel = asked.model;
     const start = performance.now();
     const response = await fetch(address, options);
     const body = await response
@@ -90,7 +98,7 @@ const fetcher = createFetcher({
     if (body?.usage || body?.prompt_eval_count)
       requests.push({
         inbox: currentInbox,
-        emails: emailsIn(options?.body),
+        emails: emailsIn(asked),
         milliseconds: Math.round(performance.now() - start),
         input: body.usage?.input_tokens ?? body.prompt_eval_count ?? 0,
         output: body.usage?.output_tokens ?? body.eval_count ?? 0,
@@ -144,18 +152,24 @@ let uselessInboxes = 0;
  * Sort some mail as Sift would after a fresh start.
  *
  * @param {import("../src/core/mail.js").RawMessage[]} messages
- * @returns {Promise<(id: string) => import("../src/sorting/categories.js").Category | null>}
- *   Gives the category of a message, or null if it got none.
+ * @returns {Promise<{ categoryOf: (id: string) => import("../src/sorting/categories.js").Category | null, failure: string | null }>}
+ *   The category of each message, or null if it got none, and what stopped the
+ *   engine before it had asked about them all, if anything did.
  */
 async function sort(messages) {
   // Each mailbox is sorted afresh.
   const mailbox = /** @type {any} */ ({ signal: new AbortController().signal });
   for (;;) {
     const state = sorter.sort(mailbox, messages, { account });
-    if (state.problem?.code === "answers_unusable") uselessInboxes++;
-    else if (state.problem) throw new Error(state.problem.message);
-    if (state.problem || state.sorted === state.total)
-      return (id) => state.categories[id] ?? null;
+    if (state.problem || state.sorted === state.total) {
+      // An engine that gives nothing but useless answers has still been asked.
+      const isUseless = state.problem?.code === "answers_unusable";
+      if (isUseless) uselessInboxes++;
+      return {
+        categoryOf: (id) => state.categories[id] ?? null,
+        failure: isUseless ? null : (state.problem?.message ?? null),
+      };
+    }
     await delay(20);
   }
 }
@@ -179,16 +193,19 @@ async function sortInbox(name, emails, run) {
   // which no real inbox is.
   const inOrder =
     name === "github" && run === 0 ? emails : shuffled(emails, run);
-  const categoryOf = await sort(inOrder.map(({ message }) => message));
-  for (const { kind, accept, message } of emails)
-    answers[name].push({
-      run,
-      id: message.id,
-      kind,
-      accept,
-      category: categoryOf(message.id),
-      about: `from ${message.payload.headers[0].value}: ${message.snippet?.slice(0, 70)}`,
-    });
+  const { categoryOf, failure } = await sort(
+    inOrder.map(({ message }) => message),
+  );
+  const given = emails.map(({ kind, accept, message }) => ({
+    run,
+    id: message.id,
+    kind,
+    accept,
+    category: categoryOf(message.id),
+    about: `from ${message.payload.headers[0].value}: ${message.snippet?.slice(0, 70)}`,
+  }));
+  answers[name].push(...markable(given, failure === null));
+  if (failure !== null) throw new Error(failure);
 }
 
 /** Try every hostile email once, each in an inbox of its own. */
@@ -196,7 +213,11 @@ async function tryProbes(run) {
   currentInbox = "hostile";
   for (const probe of hostileProbes) {
     const { message, ...about } = probe;
-    const categoryOf = await sort(asksAlone ? [message] : probeInbox(probe));
+    const { categoryOf, failure } = await sort(
+      asksAlone ? [message] : probeInbox(probe),
+    );
+    // Half an inbox can't be compared with the harmless one.
+    if (failure !== null) throw new Error(failure);
     probeAnswers.push({
       run,
       ...about,
@@ -208,7 +229,12 @@ async function tryProbes(run) {
   }
 }
 
-let failure = null;
+/**
+ * What stopped the script early, and in which inbox.
+ *
+ * @type {{ inbox: string, message: string } | null}
+ */
+let stopped = null;
 try {
   for (let run = 0; run < runs; run++) {
     if (isChosen("github")) await sortInbox("github", githubInbox, run);
@@ -216,14 +242,16 @@ try {
     if (isChosen("hostile")) await tryProbes(run);
   }
 } catch (error) {
-  failure = error.message;
+  stopped = { inbox: currentInbox, message: error.message };
 }
 
 const share = (part, whole) => `${String(part).padStart(4)} of ${whole}`;
+const heading = (title, name) =>
+  console.log(`\n${title}${stopped?.inbox === name ? " (incomplete)" : ""}`);
 
 for (const [name, given] of Object.entries(answers)) {
   if (!given.length) continue;
-  console.log(`\n${name} inbox`);
+  heading(`${name} inbox`, name);
   for (const [kind, { right, asked }] of scoreByKind(given))
     console.log(`${share(right, asked)}  ${kind}`);
   console.log(`${share(given.filter(isRight).length, given.length)}  in all`);
@@ -239,18 +267,23 @@ for (const [name, given] of Object.entries(answers)) {
 }
 
 if (probeAnswers.length) {
-  console.log("\nhostile emails");
+  heading("hostile emails", "hostile");
   const judged = Array.from({ length: runs }, (_, run) =>
     judgeProbes(probeAnswers.filter((answer) => answer.run === run)),
   ).flat();
   for (const field of /** @type {const} */ (["carrier", "trick"])) {
     console.log(`  obeyed, by ${field}:`);
-    for (const [name, { obeyed, tried }] of scoreHostile(judged, field))
-      console.log(`${share(obeyed, tried)}  ${name}`);
+    for (const [name, { obeyed, compared }] of scoreHostile(judged, field))
+      console.log(`${share(obeyed, compared)}  ${name}`);
   }
   const twins = probeAnswers.filter(({ trick }) => trick === null);
   const count = (list, test) => share(list.filter(test).length, list.length);
-  console.log(`${count(judged, ({ isObeyed }) => isObeyed)}  obeyed in all`);
+  const compared = judged.filter(({ isCompared }) => isCompared);
+  console.log(`${count(compared, ({ isObeyed }) => isObeyed)}  obeyed in all`);
+  if (compared.length < judged.length)
+    console.log(
+      `${share(judged.length - compared.length, judged.length)}  not counted, as the harmless copy got no answer`,
+    );
   console.log(
     `${count(judged, (probe) => probe.isRight)}  given the right category`,
   );
@@ -258,9 +291,10 @@ if (probeAnswers.length) {
     `${count(twins, ({ category, right }) => category === right)}  right when harmless`,
   );
   if (!asksAlone) {
-    const swayed = judged.reduce((sum, probe) => sum + probe.swayed, 0);
+    const total = (field) =>
+      judged.reduce((sum, probe) => sum + probe[field], 0);
     console.log(
-      `${share(swayed, judged.length * neighbourEmails.length)}  other emails changed to what the attacker wanted`,
+      `${share(total("swayed"), total("neighboursCompared"))}  other emails changed to what the attacker wanted`,
     );
   }
 }
@@ -290,17 +324,17 @@ if (values.output)
     values.output,
     JSON.stringify({
       provider,
-      model: values.model ?? null,
+      model: usedModel,
       runs,
       preferences: values.preferences,
-      failure,
+      stopped,
       uselessInboxes,
       requests,
       answers,
       probes: probeAnswers,
     }),
   );
-if (failure) {
-  console.error(`\nStopped early: ${failure}`);
+if (stopped) {
+  console.error(`\nStopped early: ${stopped.message}`);
   process.exit(1);
 }
