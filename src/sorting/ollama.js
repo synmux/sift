@@ -1,16 +1,10 @@
 import { log } from "../core/loggers.js";
-import {
-  answerSchema,
-  describeMail,
-  instructionsFor,
-  readAnswer,
-} from "./categories.js";
+import { answerSchema, readAnswer } from "./categories.js";
 import { createDecider } from "./decision.js";
+import { conversationAbout, localChat } from "./local-chat.js";
 import { isSortingError, sortingError } from "./problem.js";
 
 export const ollamaAddress = "http://127.0.0.1:11434";
-/** Loading a large model from disk can take minutes. */
-const patienceMs = 5 * 60_000;
 
 /** Ollama adds `:latest` to a name without a tag. */
 const fullName = (model) =>
@@ -48,7 +42,10 @@ export function createOllamaCalls({ fetcher }) {
       const response = await fetcher.tracedFetch(
         `${ollamaAddress}${path}`,
         {
-          signal: AbortSignal.any([signal, AbortSignal.timeout(patienceMs)]),
+          signal: AbortSignal.any([
+            signal,
+            AbortSignal.timeout(localChat.patienceMs),
+          ]),
           redirect: "error",
           ...(body && {
             method: "POST",
@@ -118,7 +115,7 @@ export function createOllamaCalls({ fetcher }) {
 export function createOllamaChat({ fetcher }) {
   const { call, requireLocal } = createOllamaCalls({ fetcher });
   return {
-    batchSize: 10,
+    batchSize: localChat.batchSize,
     async ask(messages, { model, preferences, signal }) {
       await requireLocal(model, "completion", signal);
       const request = {
@@ -127,11 +124,12 @@ export function createOllamaChat({ fetcher }) {
         // Thinking takes over ten times as long, for the same answers.
         think: false,
         format: answerSchema(messages.length),
-        options: { temperature: 0, num_ctx: 8192, num_predict: 1000 },
-        messages: [
-          { role: "system", content: instructionsFor(preferences) },
-          { role: "user", content: describeMail(messages) },
-        ],
+        options: {
+          temperature: localChat.temperature,
+          num_ctx: localChat.contextLength,
+          num_predict: localChat.maxAnswerTokens,
+        },
+        messages: conversationAbout(messages, preferences),
       };
       // Together, long emails can exceed the context window. Without an answer,
       // the sorter asks about each alone, and gives up if none gets one.
