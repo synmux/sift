@@ -7,6 +7,7 @@ import { answerSchema } from "../src/sorting/categories.js";
 import { createLmStudioChat, lmStudioPorts } from "../src/sorting/lm-studio.js";
 import { defaultSettings } from "../src/sorting/settings.js";
 import { createFakeModels } from "./fake-models.js";
+import { captureLogs, recordText } from "./log-capture.js";
 
 const model = defaultSettings.lmStudioChatModel;
 const { messages } = await createMockMailbox().unread();
@@ -160,6 +161,19 @@ suite("LM Studio", () => {
     models.tokensOf = () => 8000;
     await assert.rejects(ask(), { code: "lm_studio_failed" });
     assert.equal(models.lmStudioConnections, 0);
+  });
+
+  test("emails that leave no room for an answer are too long as well", async () => {
+    const capture = await captureLogs();
+    try {
+      const { models, ask } = open();
+      models.tokensOf = () => 8180;
+      assert.deepEqual(await ask(), [null, null, null]);
+      const text = capture.records.map(recordText).join("\n");
+      assert.match(text, /LM Studio refused several emails: too long/);
+    } finally {
+      await capture.stop();
+    }
   });
 
   test("LM Studio's wish for an API token has a message of its own", async () => {

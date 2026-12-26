@@ -24,8 +24,8 @@ const statusPatienceMs = 2000;
 const idleSeconds = 5 * 60;
 
 /**
- * More tokens than LM Studio's count of a prompt has fallen short of what its
- * engines made of the same prompt. That was one or two.
+ * More tokens than LM Studio's count of a prompt has differed by from what its
+ * engines made of the same prompt. That was one or two, either way.
  */
 const countingError = 10;
 
@@ -228,6 +228,10 @@ export function createLmStudioChat({
    */
   async function answerFrom(loaded, messages, { model, preferences, signal }) {
     const conversation = conversationAbout(messages, preferences);
+    const noteTooLong = () =>
+      log.sorting.warning("LM Studio refused {about}: too long", {
+        about: messages.length > 1 ? "several emails" : "one email",
+      });
     const started = performance.now();
     let result;
     try {
@@ -252,9 +256,7 @@ export function createLmStudioChat({
       signal.throwIfAborted();
       if (!(await request(() => isTooLong(loaded, conversation), signal)))
         throw error;
-      log.sorting.warning("LM Studio refused {about}: too long", {
-        about: messages.length > 1 ? "several emails" : "one email",
-      });
+      noteTooLong();
       return null;
     }
     const milliseconds = elapsedMs(started);
@@ -268,6 +270,11 @@ export function createLmStudioChat({
       input: result.stats.promptTokensCount ?? 0,
       output: result.stats.predictedTokensCount ?? 0,
     });
+    // The emails fitted, but left too little room for a whole answer.
+    if (result.stats.stopReason === "contextLengthReached") {
+      noteTooLong();
+      return null;
+    }
     // LM Studio can take an answer without any thinking for the thinking.
     return result.nonReasoningContent || result.content;
   }

@@ -240,6 +240,7 @@ export function createFakeModels() {
     /** @returns {any} A model that LM Studio has loaded. */
     loadedModel(modelKey) {
       const contextLength = 8192;
+      const answerTokens = 50;
       const emailsIn = (conversation) =>
         JSON.parse(conversation.at(-1).content);
       return {
@@ -260,16 +261,20 @@ export function createFakeModels() {
               `The input has ${tokens} tokens: ${messages[0].content}`,
             );
           const answered = await models.reply(body);
+          const isCut = contextLength - tokens < answerTokens;
           // The SDK doesn't throw when a request is aborted.
-          const content = signal.aborted ? "" : answered;
+          const content = signal.aborted
+            ? ""
+            : answered.slice(0, isCut ? 5 : undefined);
+          const stopReason = isCut ? "contextLengthReached" : "eosFound";
           return {
             content,
             nonReasoningContent: models.answersAsThinking ? "" : content,
             reasoningContent: models.answersAsThinking ? content : "",
             stats: {
-              stopReason: signal.aborted ? "userStopped" : "eosFound",
+              stopReason: signal.aborted ? "userStopped" : stopReason,
               promptTokensCount: tokens,
-              predictedTokensCount: 50,
+              predictedTokensCount: answerTokens,
             },
           };
         },
