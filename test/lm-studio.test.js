@@ -10,6 +10,8 @@ import { createFakeModels } from "./fake-models.js";
 import { captureLogs, recordText } from "./log-capture.js";
 
 const model = defaultSettings.lmStudioChatModel;
+const rightToken = "sk-lm-abcdEFGH:abcdefghijKLMNOP1234";
+const wrongToken = "sk-lm-abcdEFGH:4321PONMLKjihgfedcba";
 const { messages } = await createMockMailbox().unread();
 const emails = messages.slice(0, 3).map(normalize);
 
@@ -180,14 +182,14 @@ suite("LM Studio", () => {
     const { models, ask } = open();
     await ask();
     assert.deepEqual(models.lmStudioTokens, [undefined]);
-    models.lmStudioToken = "sk-lm-right";
+    models.lmStudioToken = rightToken;
     await assert.rejects(ask(), { code: "lm_studio_locked" });
-    await assert.rejects(ask({ apiKey: "sk-lm-wrong" }), {
+    await assert.rejects(ask({ apiKey: wrongToken }), {
       code: "lm_studio_token_refused",
     });
     assert.deepEqual(models.prompts.length, 1, "nothing more was sent");
-    await ask({ apiKey: "sk-lm-right" });
-    assert.equal(models.lmStudioTokens.at(-1), "sk-lm-right");
+    await ask({ apiKey: rightToken });
+    assert.equal(models.lmStudioTokens.at(-1), rightToken);
     assert.equal(models.lmStudioConnections, 0);
   });
 

@@ -46,7 +46,7 @@ Unit tests use fake models, so they can't tell you whether a change to the guida
 node scripts/score-sorting.js ollamaChat --model gemma4:e4b-it-qat
 ```
 
-The engines are `ollamaChat`, `ollamaDecision`, `lmStudioChat`, `claude`, and `jev`. Claude needs `ANTHROPIC_API_KEY` in the environment, and Jev needs `TYPESAFE_API_KEY`. LM Studio needs `LM_API_TOKEN` only if you made it require authentication. `--model` and `--preferences` work as they do in **AI settings**. Run it before and after your change.
+The engines are `ollamaChat`, `ollamaDecision`, `lmStudioChat`, `claude`, and `jev`. Claude needs `ANTHROPIC_API_KEY` in the environment, and Jev needs `TYPESAFE_API_KEY`. LM Studio needs `LM_API_TOKEN` only if you made it require authentication. If your shell sets that variable to a placeholder, unset it, because the script refuses anything that isn't a token. `--model` and `--preferences` work as they do in **AI settings**. Run it before and after your change.
 
 To compare Ollama with LM Studio, name the same model as each knows it, such as `gemma4:e4b-it-qat` and `google/gemma-4-e4b-qat`. Sift asks both for the same context length, temperature, and longest answer. If LM Studio has already loaded the model, Sift uses it with the settings it was loaded with, so unload it first.
 

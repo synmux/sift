@@ -1,5 +1,5 @@
 // Test support only: Ollama, LM Studio, the Claude API and TypeSafe, in memory.
-import { lmStudioPorts } from "../src/sorting/lm-studio.js";
+import { isLmStudioToken, lmStudioPorts } from "../src/sorting/lm-studio.js";
 import { defaultSettings } from "../src/sorting/settings.js";
 
 const json = (data, status = 200) => Response.json(data, { status });
@@ -231,6 +231,8 @@ export function createFakeModels() {
      * @returns {import("../src/sorting/lm-studio.js").Connection}
      */
     connectToLmStudio(address, apiToken) {
+      if (apiToken !== undefined && !isLmStudioToken(apiToken))
+        throw new Error("Not a valid LM Studio API token");
       models.lmStudioConnections++;
       models.lmStudioTokens.push(apiToken);
       return {

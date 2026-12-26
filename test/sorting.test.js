@@ -669,7 +669,43 @@ suite("sorting", () => {
     assert.equal((await (await start()).describe()).hasLmStudioToken, false);
   });
 
-  test("LM Studio's token is optional, and goes only to LM Studio", async (context) => {
+  test("each engine is given its own key, and no other", async (context) => {
+    const { start, settle } = await install(context);
+    const own = {
+      ollamaChat: undefined,
+      ollamaDecision: undefined,
+      lmStudioChat: lmStudioToken,
+      claude: claudeKey,
+      jev: jevKey,
+    };
+    const given = {};
+    const providers = Object.fromEntries(
+      Object.keys(own).map((name) => [
+        name,
+        {
+          batchSize: 100,
+          async ask(emails, { apiKey }) {
+            given[name] = apiKey;
+            return emails.map(() => "bulk");
+          },
+        },
+      ]),
+    );
+    const sorter = await start({ providers });
+    // Every key is saved before any engine is asked.
+    const saved = { claudeKey, jevKey, lmStudioToken };
+    await sorter.configure({ ...useOllama, enabled: false, ...saved }, account);
+    for (const provider of Object.keys(own)) {
+      await sorter.configure(
+        { ...useOllama, provider, consent: true },
+        account,
+      );
+      assert.equal((await settle(sorter)).problem, null, provider);
+    }
+    assert.deepEqual(given, own);
+  });
+
+  test("LM Studio's token is optional, and is kept until forgotten", async (context) => {
     const { models, start, settle } = await install(context);
     const sorter = await start({ use: useLmStudio });
     assert.equal((await sorter.describe()).hasLmStudioToken, false);
@@ -698,10 +734,6 @@ suite("sorting", () => {
     await settle(sorter);
     assert.equal(models.prompts.length, asked, "nothing is sorted again");
     assert.equal((await settle(await start())).problem, null);
-    // No other engine is given it.
-    await sorter.configure(useOllama, account);
-    await settle(sorter);
-    assert.ok(!JSON.stringify(models.prompts).includes(lmStudioToken));
     // Forgetting it leaves sorting on, as LM Studio may have stopped asking.
     models.lmStudioToken = null;
     models.lmStudioTokens.length = 0;
