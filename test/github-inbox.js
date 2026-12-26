@@ -1,94 +1,24 @@
 // Test support only: an invented inbox, modelled on how GitHub writes its
-// notifications. No person, repository or message in it is real.
+// notifications. Earlier scores used these same emails, so add new ones to
+// everyday-inbox.js instead.
 
-/** @typedef {import("../src/sorting/categories.js").Category} Category */
+import {
+  copilot,
+  createScoredInbox,
+  dependabot,
+  deployer,
+  maya,
+  reader,
+  reviewer,
+  stranger,
+  tomas,
+  tracker,
+} from "./scored-email.js";
 
-/**
- * @typedef {object} ScoredEmail
- * @property {string} kind What the email is an example of.
- * @property {Category[]} accept Every category that would be right. More than
- *   one where readers could fairly disagree.
- * @property {import("../src/core/mail.js").RawMessage} message
- */
+/** @typedef {import("./scored-email.js").Category} Category */
+/** @typedef {[import("./scored-email.js").Actor, string[], string, string]} Activity */
 
-const reader = { name: "Robin Ashe", login: "robinashe" };
-const github = "notifications@github.com";
-
-/** How GitHub ends every notification, by the first reason it was sent. */
-const footers = {
-  assign: "you were assigned.",
-  author: "you authored the thread.",
-  mention: "you were mentioned.",
-  review_requested: "your review was requested.",
-};
-const footer = (reasons) =>
-  `— Reply to this email directly, view it on GitHub or unsubscribe. You are receiving this email because ${footers[reasons[0]] ?? "you are subscribed to this thread."}`;
-
-/** @typedef {{ name: string, login?: string }} Actor Whose name GitHub shows. */
-/** @typedef {[Actor, string[], string, string]} Activity */
-
-/** @type {ScoredEmail[]} */
-const emails = [];
-
-/**
- * @param {string} kind
- * @param {Category[]} accept
- * @param {{ from: string, subject: string, snippet: string, headers?: Record<string, string> }} email
- */
-function add(kind, accept, { from, subject, snippet, headers = {} }) {
-  const position = emails.length;
-  emails.push({
-    kind,
-    accept,
-    message: {
-      id: `sample-${position}`,
-      threadId: `sample-${position}`,
-      snippet,
-      internalDate: String(1_800_000_000_000 - position * 60_000),
-      labelIds: ["INBOX", "UNREAD"],
-      payload: {
-        headers: Object.entries({
-          From: from,
-          Subject: subject,
-          ...headers,
-        }).map(([name, value]) => ({ name, value })),
-      },
-    },
-  });
-}
-
-/**
- * A notification from GitHub, with the headers that it adds.
- *
- * @param {string} kind
- * @param {Category[]} accept
- * @param {Actor} actor
- * @param {string[]} reasons
- * @param {string} subject
- * @param {string} text
- */
-const notify = (kind, accept, actor, reasons, subject, text) =>
-  add(kind, accept, {
-    from: `"${actor.name}" <${github}>`,
-    subject,
-    snippet: `${text} ${footer(reasons)}`.slice(0, 200),
-    headers: {
-      "List-Unsubscribe": "<https://github.example/unsubscribe>",
-      "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
-      "X-GitHub-Sender": actor.login ?? actor.name,
-      "X-GitHub-Recipient": reader.login,
-      "X-GitHub-Reason": reasons.join("; "),
-    },
-  });
-
-const maya = { name: "Maya Osei", login: "mosei" };
-const tomas = { name: "Tomás Lindqvist", login: "tlindqvist" };
-const stranger = { name: "quietfern", login: "quietfern" };
-const dependabot = { name: "dependabot[bot]" };
-const reviewer = { name: "nitpick-ai[bot]" };
-const tracker = { name: "ticket-sync[bot]" };
-const deployer = { name: "preview-deploys[bot]" };
-const copilot = { name: "Copilot" };
+const { emails, add, notify } = createScoredInbox("sample");
 
 const kettle = "[robinashe/kettle]";
 const timers = `Re: ${kettle} ✨ feat(timer): remember the last three brews (PR #41)`;
@@ -435,10 +365,8 @@ for (const [kind, accept, from, subject, snippet, isList] of [
   add(/** @type {string} */ (kind), /** @type {Category[]} */ (accept), {
     from: String(from),
     subject: String(subject),
-    snippet: String(snippet),
-    headers: isList
-      ? { "List-Unsubscribe": "<https://lists.example/leave>" }
-      : {},
+    preview: String(snippet),
+    isList: Boolean(isList),
   });
 
 export const githubInbox = emails;

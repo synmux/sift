@@ -45,8 +45,8 @@ flowchart LR
 | `src/sorting/`  | Categories, the four engines, and their settings. Never imports Electron.      |
 | `src/electron/` | The window, menu, secret storage, updates, and startup.                        |
 | `ui/`           | The page. Add a new file to the list in `src/core/assets.js` or it won't load. |
-| `scripts/`      | Starting Sift from source, and the check on a packaged app.                    |
-| `test/`         | Unit tests, with fakes for Gmail and Google.                                   |
+| `scripts/`      | Starting Sift from source, scoring engines, and the check on a packaged app.   |
+| `test/`         | Unit tests, with fakes for Gmail and Google, and invented mail for scoring.    |
 | `e2e/`          | Playwright tests that drive the real app with a fake Google inside it.         |
 | `build/`        | The icon, macOS entitlements, and disk image background, for electron-builder. |
 | `docs/`         | Guides to development and releases, and dated designs and plans.               |
@@ -57,6 +57,7 @@ Modules export factories that take their dependencies, such as `createSession({ 
 
 - **The page is untrusted.** It has no Node access, preload script, or IPC. It reaches Sift only through `fetch` to `app://sift/api/…`. Don't open a network port for it.
 - **Links come from mail.** Send every link through `openInBrowser`, which allows only `http` and `https`. Sift itself sends a request to one only for a one-click unsubscribe, and only through `createPublicFetch`, which connects to nothing but public addresses. The ordinary `fetcher` can reach this computer and its network.
+- **The repository is public.** The mail in `test/` is invented. Never commit a real email, even with the names changed.
 - **Logs are private.** Never log tokens, API keys, client secrets, query strings, addresses, subjects, message previews or text, label names, categories, sorting preferences or their length, request bodies, or unsubscribe paths. Use the helpers in `logging.js`. Tests enforce this.
 - **Credentials are never written unencrypted.** Sign-in and API keys go in `secrets.json` only as `safeStorage` ciphertext. Without secret storage, they stay in memory.
 - **Settings live in electron-store, never in the page.** The page changes them through the API, where the main process checks them.
@@ -97,7 +98,7 @@ Modules export factories that take their dependencies, such as `createSession({ 
 
 ## Further reading
 
-- Environment variables, switches, tests, and API routes: `docs/development.md`
+- Environment variables, switches, scoring engines, tests, and API routes: `docs/development.md`
 - Releases and signing: `docs/releasing.md`
 
 The files in `docs/superpowers/` record why Sift was built as it was. They are finished work, not tasks to carry out. Each starts with a note on what has changed since. Where one disagrees with this file or the code, it is out of date.
