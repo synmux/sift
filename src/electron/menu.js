@@ -1,6 +1,5 @@
 import { app, Menu } from "electron";
-
-const repositoryUrl = "https://github.com/synmux/sift";
+import { latestReleaseUrl, repositoryUrl } from "./repository.js";
 
 const isMac = process.platform === "darwin";
 /** @type {import("electron").MenuItemConstructorOptions} */
@@ -82,6 +81,7 @@ export function installMenu({ openLink, openLogs, openSettings }) {
       role: "help",
       submenu: [
         { label: "Sift on GitHub", click: () => openLink(repositoryUrl) },
+        { label: "Latest Release", click: () => openLink(latestReleaseUrl) },
         {
           label: "Report a Problem",
           click: () => openLink(`${repositoryUrl}/issues`),

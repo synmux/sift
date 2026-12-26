@@ -22,7 +22,7 @@ A pull request's build runs that pull request's code. Read the change before you
 
 ## Open an unsigned build
 
-These builds aren't signed by a known developer, so macOS and Windows warn you about them. They use the same settings and sign-in as any other Sift on your computer.
+These builds aren't signed by a known developer, so macOS and Windows warn you about them. They use the same settings and sign-in as any other Sift on your computer. They can't update themselves to a release on macOS, so replace them with one yourself.
 
 ### macOS
 

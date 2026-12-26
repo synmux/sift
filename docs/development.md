@@ -62,6 +62,8 @@ In a container that runs as root, set `CI` as well:
 CI=1 xvfb-run --auto-servernum pnpm e2e
 ```
 
+To check an installed Sift instead of the one in `dist`, pass `scripts/smoke-packaged.js` the path of its executable.
+
 One sign-in test needs a secret service, so it never runs on Linux.
 
 ## Upgrade Node or pnpm
@@ -73,13 +75,13 @@ Several files name a version, because different tools read them. Change them tog
 
 ## Checks on GitHub
 
-| Workflow               | Runs on                                                                           | What it does                                                                                                  |
-| ---------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| **CI**                 | Pull requests and pushes to `main`                                                | Checks formatting and types, runs every test, then packages and starts Sift. Keeps the packages for download. |
-| **devskim**            | Pull requests and pushes to `main`                                                | Scans the code for security problems.                                                                         |
-| **Release**            | Tags that start with `v`                                                          | Builds a draft release. See [releasing.md](releasing.md).                                                     |
-| **Claude Code Review** | Pull requests by the owner or a collaborator, from this repository's own branches | Reviews the change.                                                                                           |
-| **Claude Code**        | `@claude` from the owner or a collaborator                                        | Answers in the issue or pull request.                                                                         |
+| Workflow               | Runs on                                                                           | What it does                                                                                                                                          |
+| ---------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **CI**                 | Pull requests and pushes to `main`                                                | Checks formatting and types, runs every test, then packages and starts Sift. On Windows and Linux, also installs it. Keeps the packages for download. |
+| **devskim**            | Pull requests and pushes to `main`                                                | Scans the code for security problems.                                                                                                                 |
+| **Release**            | Tags that start with `v`, or by hand                                              | Builds a draft release. By hand, it builds the packages but no release. See [releasing.md](releasing.md).                                             |
+| **Claude Code Review** | Pull requests by the owner or a collaborator, from this repository's own branches | Reviews the change.                                                                                                                                   |
+| **Claude Code**        | `@claude` from the owner or a collaborator                                        | Answers in the issue or pull request.                                                                                                                 |
 
 CI runs on macOS, Windows, and Linux. `pnpm check` checks only types, and CI also fails on formatting, so run `pnpm format` before you push.
 

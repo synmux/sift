@@ -70,6 +70,7 @@ Modules export factories that take their dependencies, such as `createSession({ 
 - **Drawing must not move the focus.** The page redraws every second while mail loads. Use `redraw` in `ui/dom.js` for anything that redraws, and give each item a `data-key`.
 - **Actions reach only what is on show.** Use `reachable()` in `ui/app.js`, not `groups`, to choose messages.
 - **Every Gmail call has a cost.** Add new calls to the table in `quota.js`, which throws for calls it doesn't know. Each retry is paid for as well. Mark bulk reads as `background` so that they never delay a keypress.
+- **Sift installs an update only where something checks who made it.** That is macOS, which compares signatures. Windows packages are unsigned, and electron-updater checks nothing on Linux, so Sift only announces updates there. `updater.js` decides.
 - **Users see failures.** Give each new sign-in failure a code and a message in `sign-in-error.js`, and each new sorting failure one in `sorting/problem.js`.
 
 ## Things that surprise people
@@ -88,7 +89,7 @@ Modules export factories that take their dependencies, such as `createSession({ 
 - On Windows, Playwright puts each argument in quotes without escaping backslashes. An app path that ends in one takes in the rest of the command line, and the launch times out.
 - GitHub accepts code scanning results only from public repositories, or from organisations that pay for Code Security. This one is public. If it ever goes private, the DevSkim workflow keeps its results as an artifact instead.
 - Playwright can't attach to a packaged app. Electron's fuses, which are switches set at build time, turn off the debugging it needs. That is why `scripts/smoke-packaged.js` reads the log.
-- CI offers its packages for download, as `docs/ci-builds.md` describes. An artifact zipped by `upload-artifact` loses executable bits, so CI uploads finished files with `archive: false`, which takes one file at a time and ignores `name`.
+- CI offers its packages for download, as `docs/ci-builds.md` describes. On Windows and Linux it also installs them and starts Sift, through `.github/actions/check-packages`, which the release workflow shares. On macOS that action only checks the apps in the disk images. An artifact zipped by `upload-artifact` loses executable bits, so CI uploads finished files with `archive: false`, which takes one file at a time and ignores `name`.
 - `checkForUpdatesAndNotify` in electron-updater leaves a failed download as an unhandled rejection, which stops the app. Use `createUpdateCheck`.
 - Each system must build both architectures in one run. macOS and Windows update manifests don't include the architecture in their names.
 - `spellcheck: false` doesn't stop Electron asking Google for a spelling dictionary at startup on Windows and Linux, and neither does `setSpellCheckerEnabled(false)`. `setSpellCheckerLanguages([])` in `window.js` does, so keep it.
