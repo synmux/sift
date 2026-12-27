@@ -8,6 +8,10 @@ const json = (data, status = 200) => Response.json(data, { status });
 const bySubject = (subject) =>
   /tea|coffee|urgent/i.test(subject) ? "important" : "bulk";
 
+/** The emails in a conversation, whatever follows them. */
+const emailsIn = (conversation) =>
+  JSON.parse(conversation.findLast(({ role }) => role === "user").content);
+
 /** One question's answer. */
 const answer = (choice) => ({
   type: "choice",
@@ -41,6 +45,15 @@ export function createFakeModels() {
       { name: defaultSettings.ollamaChatModel, capabilities: ["completion"] },
       { name: defaultSettings.ollamaDecisionModel, capabilities: ["decision"] },
     ],
+    /**
+     * What Ollama says about a language model's thinking, as `/api/show` words
+     * it. Nothing for a model that doesn't think.
+     *
+     * @type {{ renderer?: string, thinking?: { values: (string | boolean)[], default: string } }}
+     */
+    shown: {},
+    /** The status Ollama answers with when asked about a model. */
+    showStatus: 200,
     /** The status Ollama answers a decision request with. */
     decisionStatus: 200,
     /**
@@ -73,6 +86,12 @@ export function createFakeModels() {
         deviceIdentifier: null,
       },
     ],
+    /**
+     * What LM Studio calls the kind of model it loads, if it says.
+     *
+     * @type {string | undefined}
+     */
+    architecture: "gemma4",
     /**
      * Where LM Studio loads a model, whatever it was asked.
      *
@@ -161,8 +180,7 @@ export function createFakeModels() {
       ].includes(new URL(address).origin),
 
     reply(body) {
-      const text = body.messages.at(-1).content;
-      const emails = JSON.parse(text);
+      const emails = emailsIn(body.messages);
       if (models.answer) return models.answer(emails);
       return JSON.stringify(
         Object.fromEntries(
@@ -188,6 +206,8 @@ export function createFakeModels() {
         if (url.pathname === "/api/tags")
           return json({ models: models.installed });
         const body = JSON.parse(options.body);
+        if (url.pathname === "/api/show")
+          return json(models.shown, models.showStatus);
         if (url.pathname === "/v1/systemone") {
           models.prompts.push({ to: "ollama-decision", body });
           const status = models.decisionStatusOf(body.state);
@@ -195,9 +215,7 @@ export function createFakeModels() {
           return json(models.decided(body));
         }
         models.prompts.push({ to: "ollama", body });
-        const status = models.chatStatusOf(
-          JSON.parse(body.messages.at(-1).content),
-        );
+        const status = models.chatStatusOf(emailsIn(body.messages));
         if (status !== 200) return json({ error: "refused" }, status);
         return json({ message: { content: await models.reply(body) } });
       }
@@ -260,10 +278,11 @@ export function createFakeModels() {
     loadedModel(modelKey) {
       const contextLength = 8192;
       const answerTokens = 50;
-      const emailsIn = (conversation) =>
-        JSON.parse(conversation.at(-1).content);
       return {
-        getModelInfo: async () => ({ deviceIdentifier: models.loadedOn }),
+        getModelInfo: async () => ({
+          deviceIdentifier: models.loadedOn,
+          architecture: models.architecture,
+        }),
         getContextLength: async () => contextLength,
         applyPromptTemplate: async (conversation) =>
           JSON.stringify(emailsIn(conversation)),

@@ -12,6 +12,8 @@ import { defaultSettings, parseSettings } from "./settings.js";
  * @property {string} model
  * @property {string} [apiKey]
  * @property {string} preferences The user's own rules, or nothing.
+ * @property {boolean} thinking Whether the model may think before it answers.
+ *   Only for a language model on this computer.
  * @property {AbortSignal} signal
  */
 
@@ -235,6 +237,15 @@ const modelOf = {
 const modelIn = (settings) => modelOf[settings.provider](settings);
 
 /**
+ * Whether the chosen provider's model may think. The setting is only for
+ * language models on this computer, so it is never true of any other.
+ *
+ * @param {import("./settings.js").SortingSettings} settings
+ */
+const mayThink = ({ provider, thinking }) =>
+  thinking && ["ollamaChat", "lmStudioChat"].includes(provider);
+
+/**
  * Sorts unread mail into categories in the background.
  *
  * A category only labels a message on the page. Nothing here can change mail,
@@ -323,6 +334,7 @@ export function createSorter({ settingsStore, keyStore, providers }) {
       model: modelIn(settings),
       apiKey: keyFor(settings.provider, keys),
       preferences: settings.preferences,
+      thinking: mayThink(settings),
       signal,
     };
     const ask = async (some) => {
@@ -487,6 +499,7 @@ export function createSorter({ settingsStore, keyStore, providers }) {
       settings.enabled &&
       next.provider === settings.provider &&
       modelIn(next) === modelIn(settings) &&
+      mayThink(next) === mayThink(settings) &&
       next.preferences === settings.preferences &&
       keyFor(next.provider, nextKeys) === keyFor(settings.provider, keys) &&
       nextKeys.agreed?.provider === keys.agreed?.provider &&

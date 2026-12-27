@@ -5,6 +5,7 @@ import { normalize } from "../src/core/mail.js";
 import { createMockMailbox } from "../src/core/mailbox-mock.js";
 import { answerSchema } from "../src/sorting/categories.js";
 import { createLmStudioChat, lmStudioPorts } from "../src/sorting/lm-studio.js";
+import { roomFor } from "../src/sorting/local-chat.js";
 import { defaultSettings } from "../src/sorting/settings.js";
 import { createFakeModels } from "./fake-models.js";
 import { captureLogs, recordText } from "./log-capture.js";
@@ -37,6 +38,7 @@ function open() {
       ask(emails, {
         model,
         preferences: "",
+        thinking: false,
         signal: new AbortController().signal,
         ...options,
       }),
@@ -52,6 +54,9 @@ suite("LM Studio", () => {
     assert.deepEqual(others, []);
     assert.equal(body.model, "google/gemma-4-e4b-qat");
     assert.equal(body.enableThinking, false);
+    // Some models, such as Muse Glimmer 1.5, think unless they have no room to.
+    assert.equal(body.reasoningBudget, 0);
+    assert.equal(body.maxTokens, 1000);
     assert.equal(body.temperature, 0);
     assert.deepEqual(body.structured, {
       type: "json",
@@ -61,6 +66,37 @@ suite("LM Studio", () => {
     assert.ok(milliseconds >= 0);
     assert.deepEqual(rest, { model, emails: 3, input: 300, output: 50 });
     assert.equal(models.lmStudioConnections, 0, "the connection is closed");
+  });
+
+  test("a model that only answers after thinking may think", async () => {
+    // LM Studio names the same model differently in each format.
+    for (const architecture of ["gpt_oss", "gpt-oss"]) {
+      const { models, ask } = open();
+      models.architecture = architecture;
+      await ask();
+      const [{ body }] = models.prompts;
+      assert.equal(body.enableThinking, false, architecture);
+      assert.equal("reasoningBudget" in body, false, architecture);
+    }
+    const { models, ask } = open();
+    models.architecture = undefined;
+    await ask();
+    assert.equal(models.prompts[0].body.reasoningBudget, 0, "not known");
+  });
+
+  test("a model asked to think has no limit but the room for it", async () => {
+    const { models, ask } = open();
+    assert.deepEqual(await ask({ thinking: true }), [
+      "receipt",
+      "receipt",
+      "receipt",
+    ]);
+    const [{ body }] = models.prompts;
+    assert.equal(body.enableThinking, true);
+    assert.equal("reasoningBudget" in body, false);
+    const { contextLength, maxAnswerTokens } = roomFor(true);
+    assert.equal(body.maxTokens, maxAnswerTokens);
+    assert.equal(models.loads[0].options.config.contextLength, contextLength);
   });
 
   test("a model is only ever asked for on this computer", async () => {
@@ -127,7 +163,7 @@ suite("LM Studio", () => {
       connect: models.connectToLmStudio,
     });
     const { signal } = new AbortController();
-    await askPast(emails, { model, preferences: "", signal });
+    await askPast(emails, { model, preferences: "", thinking: false, signal });
     assert.equal(models.loads[0].address, `ws://127.0.0.1:${lmStudioPorts[2]}`);
     models.lmStudio = false;
     await assert.rejects(ask(), { code: "lm_studio_offline" });

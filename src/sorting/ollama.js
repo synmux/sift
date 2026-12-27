@@ -1,7 +1,7 @@
 import { log } from "../core/loggers.js";
 import { answerSchema, readAnswer } from "./categories.js";
 import { createDecider } from "./decision.js";
-import { conversationAbout, localChat } from "./local-chat.js";
+import { conversationAbout, localChat, roomFor } from "./local-chat.js";
 import { isSortingError, sortingError } from "./problem.js";
 
 export const ollamaAddress = "http://127.0.0.1:11434";
@@ -21,6 +21,28 @@ const unfitCodes = /** @type {const} */ ({
   completion: "model_not_chat",
   decision: "model_not_decision",
 });
+
+/**
+ * What makes Muse Glimmer 1.5 answer at once. Told not to think, Ollama only
+ * asks it to think less. But a model that has finished thinking goes on to its
+ * answer, so this is a thought for it to have had.
+ */
+const finishedThought = {
+  role: "assistant",
+  content: "",
+  thinking: "I know the category of each email.",
+};
+
+/**
+ * Whether a model needs `finishedThought` to stop it thinking. Others that
+ * Ollama can't stop, such as gpt-oss, aren't known to understand it, so they
+ * think as little as Ollama can make them.
+ *
+ * @param {any} shown What Ollama says about the model, if it does.
+ */
+const needsFinishedThought = (shown) =>
+  /^glimmer/.test(shown?.renderer) &&
+  shown.thinking?.values?.includes(false) === false;
 
 /**
  * What every way of sorting with Ollama needs.
@@ -116,20 +138,33 @@ export function createOllamaChat({ fetcher }) {
   const { call, requireLocal } = createOllamaCalls({ fetcher });
   return {
     batchSize: localChat.batchSize,
-    async ask(messages, { model, preferences, signal }) {
+    async ask(messages, { model, preferences, thinking, signal }) {
       await requireLocal(model, "completion", signal);
+      const shown =
+        !thinking &&
+        (await call(
+          "/api/show",
+          signal,
+          { model },
+          { about: "a question about the model" },
+        ));
+      const { contextLength, maxAnswerTokens } = roomFor(thinking);
       const request = {
         model,
         stream: false,
-        // Thinking takes over ten times as long, for the same answers.
-        think: false,
+        // Ollama refuses to make a model think that can't. Those that can do so
+        // unless told not to.
+        ...(!thinking && { think: false }),
         format: answerSchema(messages.length),
         options: {
           temperature: localChat.temperature,
-          num_ctx: localChat.contextLength,
-          num_predict: localChat.maxAnswerTokens,
+          num_ctx: contextLength,
+          num_predict: maxAnswerTokens,
         },
-        messages: conversationAbout(messages, preferences),
+        messages: [
+          ...conversationAbout(messages, preferences),
+          ...(needsFinishedThought(shown) ? [finishedThought] : []),
+        ],
       };
       // Together, long emails can exceed the context window. Without an answer,
       // the sorter asks about each alone, and gives up if none gets one.

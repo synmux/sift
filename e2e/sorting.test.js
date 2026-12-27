@@ -399,6 +399,43 @@ suite("categories", { concurrency: 3 }, () => {
     assert.deepEqual(faults, []);
   });
 
+  test("a language model on this computer thinks first only if the user says so", async (context) => {
+    const { app, page, view, faults } = await launchSample(context);
+    await view("Important 8").waitFor();
+    /** Whether the latest request to Ollama told the model not to think. */
+    const isToldNotToThink = () =>
+      app.evaluate(() => globalThis.models.prompts.at(-1).body.think === false);
+    assert.equal(await isToldNotToThink(), true);
+    const box = page.getByLabel("Let the model think first");
+    const open = async () => {
+      await page.keyboard.press(",");
+      await page.locator("#sortingForm").waitFor();
+    };
+    await open();
+    assert.equal(await box.isChecked(), false);
+    // It's one setting, on show for the engines that it changes.
+    for (const [engine, isShown] of /** @type {const} */ ([
+      ["Off", false],
+      ["Ollama decision model, on this computer", false],
+      ["Claude, from Anthropic", false],
+      ["Jev, from TypeSafe", false],
+      ["LM Studio language model, on this computer", true],
+      ["Ollama language model, on this computer", true],
+    ])) {
+      await page.getByLabel(engine, { exact: true }).check();
+      assert.equal(await box.isVisible(), isShown, engine);
+    }
+    await box.check();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.locator("#dialog").waitFor({ state: "hidden" });
+    await page.locator('#sortingJob[data-state="finished"]').waitFor();
+    await view("Important 8").waitFor();
+    assert.equal(await isToldNotToThink(), false);
+    await open();
+    assert.equal(await box.isChecked(), true);
+    assert.deepEqual(faults, []);
+  });
+
   test("LM Studio's API token is off until its box is ticked", async (context) => {
     const { page, view, faults } = await launchSample(context);
     await view("Important 8").waitFor();

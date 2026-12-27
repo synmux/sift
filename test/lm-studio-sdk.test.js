@@ -39,9 +39,10 @@ async function start(context) {
     /**
      * @param {AbortSignal} signal
      * @param {string} [apiKey]
+     * @param {boolean} [thinking]
      */
-    ask: (signal, apiKey) =>
-      ask(emails, { model, preferences: "", signal, apiKey }),
+    ask: (signal, apiKey, thinking = false) =>
+      ask(emails, { model, preferences: "", thinking, signal, apiKey }),
     /** The parameter of the last request for something. */
     lastAsked: (endpoint) =>
       lmStudio.received.findLast((message) => message.endpoint === endpoint)
@@ -74,6 +75,26 @@ suite("LM Studio's SDK", () => {
     assert.match(config, /"type":"json"/);
     await settle();
     assert.equal(lmStudio.connections(), 0);
+  });
+
+  test("it passes on whether the model may think", async (context) => {
+    const { ask, lastAsked } = await start(context);
+    const { signal } = new AbortController();
+    /** What the last request said about thinking, by the names LM Studio uses. */
+    const asked = () =>
+      Object.fromEntries(
+        lastAsked("predict")
+          .predictionConfigStack.layers.flatMap(({ config }) => config.fields)
+          .filter(({ key }) => key.startsWith("llm.prediction.reasoning."))
+          .map(({ key, value }) => [key.split(".").at(-1), value]),
+      );
+    await ask(signal);
+    assert.deepEqual(asked(), {
+      enableThinking: false,
+      budgetTokens: { checked: true, value: 0 },
+    });
+    await ask(signal, undefined, true);
+    assert.deepEqual(asked(), { enableThinking: true });
   });
 
   test("a token opens an LM Studio that asks for one", async (context) => {
