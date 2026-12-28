@@ -105,6 +105,7 @@ Modules export factories that take their dependencies, such as `createSession({ 
 
 ## Further reading
 
+- Which file to open for a task, key symbols, and integration points: `ATLAS.md`. It lists line numbers, which go out of date, so update it with `/turbocharge:atlas` after you move code. It keeps lines that start with 📌.
 - Environment variables, switches, scoring engines, tests, and API routes: `docs/development.md`
 - Releases and signing: `docs/releasing.md`
 
