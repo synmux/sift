@@ -159,10 +159,12 @@ test("the script refuses to make an engine think that can't", async () => {
   const script = fileURLToPath(
     new URL("../scripts/score-sorting.js", import.meta.url),
   );
-  // Without their keys, these couldn't send anything if the script went on.
-  for (const provider of ["claude", "jev"])
+  // If the script went on, none of these could score anything: no Ollama has
+  // this model, and Claude and Jev have no key here.
+  const args = ["--model", "not-a-model", "--think"];
+  for (const provider of ["ollamaDecision", "claude", "jev"])
     await assert.rejects(
-      promisify(execFile)(process.execPath, [script, provider, "--think"], {
+      promisify(execFile)(process.execPath, [script, provider, ...args], {
         env: {},
       }),
       ({ code, stderr }) => {
