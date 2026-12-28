@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { LMStudioClient } from "@lmstudio/sdk";
 import { elapsedMs, log } from "../core/loggers.js";
 import { answerSchema, readAnswer } from "./categories.js";
-import { conversationAbout, localChat } from "./local-chat.js";
+import { conversationAbout, localChat, roomFor } from "./local-chat.js";
 import { isSortingError, sortingError } from "./problem.js";
 
 /**
@@ -29,6 +29,13 @@ const idleSeconds = 5 * 60;
  * than the difference has been, which was one or two tokens, either way.
  */
 const countingError = 10;
+
+/**
+ * What LM Studio calls the kind of model that gpt-oss is, whichever format it
+ * is in. These models sort worse, or give no answer at all, if they have no
+ * room to think.
+ */
+const mustThink = /^gpt[-_]oss$/;
 
 /**
  * How the SDK's only sign begins that LM Studio wants an API token, or another
@@ -194,10 +201,10 @@ export function createLmStudioChat({
    * it is used as it stands, as a second copy could fill the memory.
    *
    * @param {Connection} connection
-   * @param {string} name
-   * @param {AbortSignal} signal
+   * @param {import("./sorter.js").AskOptions} options
+   * @returns {Promise<{ loaded: LoadedModel, architecture?: string }>}
    */
-  async function loadHere({ system, llm }, name, signal) {
+  async function loadHere({ system, llm }, { model: name, thinking, signal }) {
     const downloaded = await request(
       () => system.listDownloadedModels(),
       signal,
@@ -218,19 +225,19 @@ export function createLmStudioChat({
           // Only on this computer. Without this, a device on LM Link can win.
           deviceIdentifier: null,
           ttl: idleSeconds,
-          config: { contextLength: localChat.contextLength },
+          config: { contextLength: roomFor(thinking).contextLength },
           verbose: false,
           signal: ownSignal,
         }),
       signal,
     );
     // LM Studio should have refused. Mail must not depend on that.
-    const { deviceIdentifier } = await request(
+    const { deviceIdentifier, architecture } = await request(
       () => loaded.getModelInfo(),
       signal,
     );
     if (deviceIdentifier !== null) throw sortingError("lm_studio_model_remote");
-    return loaded;
+    return { loaded, architecture };
   }
 
   /**
@@ -249,11 +256,15 @@ export function createLmStudioChat({
   /**
    * The model's answer, or null if the emails are too long for it.
    *
-   * @param {LoadedModel} loaded
+   * @param {Awaited<ReturnType<typeof loadHere>>} here
    * @param {import("../core/mail.js").Message[]} messages
    * @param {import("./sorter.js").AskOptions} options
    */
-  async function answerFrom(loaded, messages, { model, preferences, signal }) {
+  async function answerFrom(
+    { loaded, architecture = "" },
+    messages,
+    { model, preferences, thinking, signal },
+  ) {
     const conversation = conversationAbout(messages, preferences);
     const noteTooLong = () =>
       log.sorting.warning("LM Studio refused {about}: too long", {
@@ -270,11 +281,14 @@ export function createLmStudioChat({
               jsonSchema: answerSchema(messages.length),
             },
             temperature: localChat.temperature,
-            maxTokens: localChat.maxAnswerTokens,
+            maxTokens: roomFor(thinking).maxAnswerTokens,
             // The other policies would drop emails from the middle.
             contextOverflowPolicy: "stopAtLimit",
-            // Thinking takes many times as long, for the same answers.
-            enableThinking: false,
+            enableThinking: thinking,
+            // Some models, such as Muse Glimmer 1.5, think whatever they are
+            // told, unless they have no tokens to do it with.
+            ...(!thinking &&
+              !mustThink.test(architecture) && { reasoningBudget: 0 }),
             signal: ownSignal,
           }),
         signal,
@@ -313,18 +327,16 @@ export function createLmStudioChat({
         options.signal,
         AbortSignal.timeout(localChat.patienceMs),
       ]);
+      const patiently = { ...options, signal };
       /** @type {Connection | undefined} */
       let connection;
       let step = "connecting";
       try {
         connection = connect(await findAddress(signal), options.apiKey);
         step = "loading the model";
-        const loaded = await loadHere(connection, options.model, signal);
+        const here = await loadHere(connection, patiently);
         step = "sorting";
-        const answer = await answerFrom(loaded, messages, {
-          ...options,
-          signal,
-        });
+        const answer = await answerFrom(here, messages, patiently);
         return readAnswer(answer ?? "", messages.length);
       } catch (error) {
         options.signal.throwIfAborted();

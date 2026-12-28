@@ -36,7 +36,7 @@ import {
 const usage = `Usage: node scripts/score-sorting.js
   <ollamaChat|ollamaDecision|lmStudioChat|claude|jev> [--model name]
   [--inbox github|everyday|hostile|all] [--runs count]
-  [--preferences text] [--output file]`;
+  [--preferences text] [--think] [--output file]`;
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -45,6 +45,7 @@ const { positionals, values } = parseArgs({
     inbox: { type: "string", default: "all" },
     runs: { type: "string", default: "1" },
     preferences: { type: "string", default: "" },
+    think: { type: "boolean", default: false },
     output: { type: "string" },
   },
 });
@@ -92,9 +93,12 @@ let usedModel = null;
  */
 const requests = [];
 
-/** How many emails a request asks about. */
+/** How many emails a request asks about. A thought can follow them. */
 const emailsIn = ({ state, messages }) =>
-  state ? 1 : JSON.parse(messages.at(-1).content).length;
+  state
+    ? 1
+    : JSON.parse(messages.findLast(({ role }) => role === "user").content)
+        .length;
 
 const fetcher = createFetcher({
   fetch: async (address, options) => {
@@ -157,6 +161,7 @@ const setUp = () =>
       enabled: true,
       provider,
       preferences,
+      thinking: values.think,
       ...(modelSetting && values.model && { [modelSetting]: values.model }),
       claudeKey: process.env.ANTHROPIC_API_KEY,
       jevKey: process.env.TYPESAFE_API_KEY,
@@ -385,6 +390,7 @@ if (values.output && hasScores)
       model: usedModel,
       runs,
       preferences,
+      thinking: values.think,
       stopped,
       givenUp,
       requests,

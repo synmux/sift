@@ -174,6 +174,10 @@ export async function showSortingSettings({ close, saved, failed }) {
       </div>
       <p>Your mail stays on this computer.</p>
     </div>
+    <div data-provider="ollamaChat lmStudioChat">
+      <label class="choice"><input type="checkbox" name="thinking"> Let the model think first</label>
+      <p>Some models can reason before they answer. That puts a few more emails in the right category, but takes many times as long.</p>
+    </div>
     <div data-provider="claude">
       <fieldset><legend>Claude model</legend>
         <label class="choice"><input type="radio" name="claudeModel" value="haiku"> Haiku</label>
@@ -225,6 +229,7 @@ export async function showSortingSettings({ close, saved, failed }) {
   };
   showKey("claude", settings.hasClaudeKey);
   showKey("jev", settings.hasJevKey);
+  fields.thinking.checked = settings.thinking;
   fields.usesLmStudioToken.checked = settings.hasLmStudioToken;
   if (settings.hasLmStudioToken)
     fields.lmStudioToken.placeholder = "Saved. Type to replace it";
@@ -250,8 +255,12 @@ export async function showSortingSettings({ close, saved, failed }) {
   /** Whether this form is still in front of the user. */
   const isOpen = () => form.isConnected && $("#dialog").open;
   const update = () => {
+    // A part can belong to several providers.
     $$("[data-provider]").forEach(
-      (part) => (part.hidden = part.dataset.provider !== chosen().provider),
+      (part) =>
+        (part.hidden = !part.dataset.provider
+          .split(" ")
+          .includes(String(chosen().provider))),
     );
     const engine = remote();
     $("#lmStudioTokenFields").hidden = !isTicked("usesLmStudioToken");
@@ -290,6 +299,7 @@ export async function showSortingSettings({ close, saved, failed }) {
         ollamaChatModel: String(ollamaChatModel).trim(),
         ollamaDecisionModel: String(ollamaDecisionModel).trim(),
         lmStudioChatModel: String(lmStudioChatModel).trim(),
+        thinking: isTicked("thinking"),
         claudeModel,
         preferences: fields.preferences.value,
         // Every key is sent, even for a provider not chosen, so none is lost.

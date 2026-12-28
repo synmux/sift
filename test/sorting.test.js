@@ -20,6 +20,7 @@ import { createClaude } from "../src/sorting/claude.js";
 import { createDecider } from "../src/sorting/decision.js";
 import { createJev, jevModel } from "../src/sorting/jev.js";
 import { createLmStudioChat } from "../src/sorting/lm-studio.js";
+import { roomFor } from "../src/sorting/local-chat.js";
 import {
   createOllamaCalls,
   createOllamaChat,
@@ -194,6 +195,65 @@ suite("sorting", () => {
     assert.equal(body.model, "gemma4:e4b-it-qat");
     assert.equal(body.think, false);
     assert.doesNotMatch(JSON.stringify(body), /Take your time/, "full text");
+  });
+
+  test("an Ollama language model thinks only if the user asks", async (context) => {
+    const { models, start, settle } = await install(context);
+    const sorter = await start({ use: { ...useOllama, thinking: true } });
+    assert.equal((await settle(sorter)).sorted, 40);
+    const [{ body }] = models.prompts;
+    // Asking a model that can't think to do so is an error, so Sift leaves each
+    // to its own habit.
+    assert.equal("think" in body, false);
+    const { contextLength, maxAnswerTokens } = roomFor(true);
+    assert.equal(body.options.num_ctx, contextLength);
+    assert.equal(body.options.num_predict, maxAnswerTokens);
+    models.prompts.length = 0;
+    await sorter.configure(useOllama, account);
+    assert.equal((await settle(sorter)).sorted, 40);
+    assert.equal(models.prompts[0].body.think, false);
+    assert.equal(models.prompts[0].body.options.num_predict, 1000);
+  });
+
+  test("Muse Glimmer in Ollama is told that it has already thought", async (context) => {
+    const { models, start, settle } = await install(context);
+    const levels = ["low", "medium", "high", "xhigh"];
+    /** The last message of the first request, for a model described like this. */
+    const lastMessage = async (shown, use = useOllama) => {
+      models.shown = shown;
+      models.prompts.length = 0;
+      const sorter = await start({ use });
+      assert.equal((await settle(sorter)).sorted, 40);
+      return models.prompts[0].body.messages.at(-1);
+    };
+    const muse = {
+      renderer: "glimmer-1.5",
+      thinking: { values: levels, default: "xhigh" },
+    };
+    const { role, content, thinking } = await lastMessage(muse);
+    assert.deepEqual({ role, content }, { role: "assistant", content: "" });
+    assert.ok(thinking);
+    // Not if it may think, nor if Ollama can turn its thinking off, nor for
+    // another model that can't, as each writes a thought in its own way.
+    for (const [shown, use] of [
+      [muse, { ...useOllama, thinking: true }],
+      [
+        {
+          renderer: "glimmer",
+          thinking: { values: [false, ...levels], default: "high" },
+        },
+      ],
+      [{ renderer: "harmony", thinking: { values: levels, default: "low" } }],
+      [{}],
+    ])
+      assert.equal((await lastMessage(shown, use)).role, "user");
+  });
+
+  test("an Ollama that won't describe a model can still sort with it", async (context) => {
+    const { models, start, settle } = await install(context);
+    models.showStatus = 400;
+    const sorter = await start({ use: useOllama });
+    assert.equal((await settle(sorter)).sorted, 40);
   });
 
   test("each message is asked about once", async (context) => {
@@ -1201,6 +1261,25 @@ suite("sorting", () => {
     }
   });
 
+  test("letting a model think sorts again, but only if it makes a difference", async (context) => {
+    for (const [use, sortsAgain] of /** @type {const} */ ([
+      [useOllama, true],
+      [useLmStudio, true],
+      [useDecision, false],
+      [useClaude, false],
+      [useJev, false],
+    ])) {
+      const { models, start, settle } = await install(context);
+      const sorter = await start({ use });
+      await settle(sorter);
+      const asked = models.prompts.length;
+      await sorter.configure({ ...use, thinking: true }, account);
+      assert.equal((await settle(sorter)).sorted, 40, use.provider);
+      assert.equal(models.prompts.length > asked, sortsAgain, use.provider);
+      assert.equal((await sorter.describe()).thinking, true, use.provider);
+    }
+  });
+
   test("changing settings stops Jev's requests in flight", async (context) => {
     const { models, mailbox, messages, start, settle } = await install(context);
     const sorter = await start();
@@ -1577,9 +1656,9 @@ suite("sorting", () => {
     }
   });
 
-  test("settings saved before Sift knew LM Studio are kept", async (context) => {
+  test("settings saved before Sift knew LM Studio, or asked about thinking, are kept", async (context) => {
     const { start } = await install(context);
-    const { lmStudioChatModel, ...older } = {
+    const { lmStudioChatModel, thinking, ...older } = {
       ...useDecision,
       preferences: "Emails from dependabot are never important.",
     };
@@ -1596,10 +1675,16 @@ suite("sorting", () => {
       },
     );
     assert.equal(rest.lmStudioChatModel, lmStudioChatModel);
+    assert.equal(rest.thinking, false);
     // From the page, though, every setting has to be there.
-    await assert.rejects(sorter.configure(older, account), {
-      code: "settings_invalid",
-    });
+    for (const incomplete of [
+      { ...older, lmStudioChatModel },
+      { ...older, thinking },
+      { ...older, lmStudioChatModel, thinking: "yes" },
+    ])
+      await assert.rejects(sorter.configure(incomplete, account), {
+        code: "settings_invalid",
+      });
   });
 
   test("preferences are kept, up to 2,000 characters", async (context) => {

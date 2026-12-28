@@ -7,14 +7,23 @@ import { describeMail, instructionsFor } from "./categories.js";
 export const localChat = {
   /** How many emails to ask about at once. */
   batchSize: 10,
-  /** Tokens for the instructions, the emails, and the answer together. */
-  contextLength: 8192,
-  maxAnswerTokens: 1000,
   /** The same answer each time, as far as the model allows. */
   temperature: 0,
   /** Loading a large model from disk can take minutes. */
   patienceMs: 5 * 60_000,
 };
+
+/**
+ * How many tokens a model gets: `contextLength` for the instructions, the
+ * emails, and the answer together, and `maxAnswerTokens` for the answer, with
+ * any thinking that comes first.
+ *
+ * @param {boolean} thinking Whether the model may think.
+ */
+export const roomFor = (thinking) =>
+  thinking
+    ? { contextLength: 16384, maxAnswerTokens: 8000 }
+    : { contextLength: 8192, maxAnswerTokens: 1000 };
 
 /**
  * What to say to a language model about some emails.

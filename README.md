@@ -132,6 +132,12 @@ Sift uses only models on this computer. If LM Link connects LM Studio to your ot
 
 LM Studio doesn't ask for an API token unless you turn on **Require Authentication** in its **Server Settings**. If you do, create a token there with **Manage Tokens**. Then, in Sift's **AI settings**, tick **LM Studio asks for an API token** and paste it. Clear the box to make Sift forget the token.
 
+### Thinking
+
+Some language models can reason before they answer. In our tests, that put a few more emails in the right category, but took 5 to 20 times as long. Sift therefore stops models in Ollama and LM Studio from doing it. To allow it, tick **Let the model think first** in **AI settings**. The box covers both apps, and changing it sorts your mail again.
+
+Sift can't stop every model. gpt-oss, for one, thinks as little as Ollama or LM Studio can make it.
+
 ### Claude and Jev
 
 These two send part of each unread message to another company, so Sift asks you to agree first. Your agreement covers one engine and one Gmail account, and Sift asks again whenever you save the settings, or when a new version would send more.

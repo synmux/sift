@@ -8,6 +8,8 @@ import { claudeModels } from "./claude.js";
  * @property {string} ollamaChatModel
  * @property {string} ollamaDecisionModel
  * @property {string} lmStudioChatModel
+ * @property {boolean} thinking Whether a language model on this computer may
+ *   think before it answers.
  * @property {keyof typeof claudeModels} claudeModel
  * @property {string} preferences The user's own rules about their mail, in
  *   plain words, or nothing.
@@ -24,6 +26,8 @@ export const defaultSettings = {
   ollamaDecisionModel: "pplx-decider-flash:4b",
   // The same model as Ollama's, by LM Studio's name for it.
   lmStudioChatModel: "google/gemma-4-e4b-qat",
+  // It gets a few more emails right, but takes many times as long.
+  thinking: false,
   claudeModel: "haiku",
   preferences: "",
 };
@@ -48,6 +52,7 @@ export function parseSettings(value) {
     ollamaChatModel,
     ollamaDecisionModel,
     lmStudioChatModel,
+    thinking,
     claudeModel,
     preferences,
   } = value ?? {};
@@ -58,6 +63,7 @@ export function parseSettings(value) {
     isModelName(ollamaChatModel) &&
     isModelName(ollamaDecisionModel) &&
     isModelName(lmStudioChatModel) &&
+    typeof thinking === "boolean" &&
     Object.hasOwn(claudeModels, claudeModel) &&
     typeof preferences === "string" &&
     preferences.length <= maxPreferences
@@ -67,6 +73,7 @@ export function parseSettings(value) {
         ollamaChatModel,
         ollamaDecisionModel,
         lmStudioChatModel,
+        thinking,
         claudeModel,
         preferences,
       }
@@ -85,10 +92,15 @@ export function createSettingsStore(section) {
     async load() {
       const value = section.read();
       if (value === undefined) return defaultSettings;
-      // Settings saved before Sift knew LM Studio don't name a model for it.
-      // Calling them damaged would lose the user's preferences.
-      const { lmStudioChatModel } = defaultSettings;
-      const settings = parseSettings({ lmStudioChatModel, ...value });
+      // Older settings lack what Sift didn't know then: a model for LM Studio,
+      // and whether to let one think. Calling them damaged would lose the
+      // user's preferences.
+      const { lmStudioChatModel, thinking } = defaultSettings;
+      const settings = parseSettings({
+        lmStudioChatModel,
+        thinking,
+        ...value,
+      });
       if (settings) return settings;
       // Whoever wrote the settings may have turned sorting off, so stay off.
       log.sorting.warning("The sorting settings are damaged; sorting is off");
