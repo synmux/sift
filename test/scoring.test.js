@@ -1,5 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import {
   isRight,
   judgeProbes,
@@ -150,4 +153,22 @@ test("the median ignores how far out the others are", () => {
   assert.equal(median([]), null);
   assert.equal(median([9000, 2, 3]), 3);
   assert.equal(median([4, 1, 2, 9000]), 3);
+});
+
+test("the script refuses to make an engine think that can't", async () => {
+  const script = fileURLToPath(
+    new URL("../scripts/score-sorting.js", import.meta.url),
+  );
+  // Without their keys, these couldn't send anything if the script went on.
+  for (const provider of ["claude", "jev"])
+    await assert.rejects(
+      promisify(execFile)(process.execPath, [script, provider, "--think"], {
+        env: {},
+      }),
+      ({ code, stderr }) => {
+        assert.equal(code, 2, provider);
+        assert.match(stderr, /--think is only for ollamaChat and lmStudioChat/);
+        return true;
+      },
+    );
 });

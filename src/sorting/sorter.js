@@ -237,13 +237,21 @@ const modelOf = {
 const modelIn = (settings) => modelOf[settings.provider](settings);
 
 /**
- * Whether the chosen provider's model may think. The setting is only for
- * language models on this computer, so it is never true of any other.
+ * The providers whose models can be allowed to think: the language models on
+ * this computer.
+ *
+ * @type {string[]}
+ */
+export const thinkers = ["ollamaChat", "lmStudioChat"];
+
+/**
+ * Whether the chosen provider's model may think. The setting is only for some
+ * providers, so it is never true of any other.
  *
  * @param {import("./settings.js").SortingSettings} settings
  */
 const mayThink = ({ provider, thinking }) =>
-  thinking && ["ollamaChat", "lmStudioChat"].includes(provider);
+  thinking && thinkers.includes(provider);
 
 /**
  * Sorts unread mail into categories in the background.
