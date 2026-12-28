@@ -16,22 +16,22 @@ const describeModel = (modelKey) => ({
   deviceIdentifier: null,
   vision: false,
   trainedForToolUse: false,
-  maxContextLength: 8192,
+  maxContextLength: 131072,
 });
 
-const describeLoaded = (modelKey) => ({
+const describeLoaded = (modelKey, contextLength) => ({
   ...describeModel(modelKey),
   identifier: modelKey,
   instanceReference: "fake-instance",
   ttlMs: 300_000,
   lastUsedTime: null,
-  contextLength: 8192,
+  contextLength,
 });
 
 const noConfig = { fields: [] };
 
 /** The answer about the emails in a conversation, as the SDK receives it. */
-function* answerTo({ history }, modelKey) {
+function* answerTo({ history }, modelInfo) {
   const [{ text }] = history.messages.at(-1).content;
   const content = JSON.stringify(
     Object.fromEntries(JSON.parse(text).map(({ number }) => [number, "bulk"])),
@@ -53,7 +53,7 @@ function* answerTo({ history }, modelKey) {
       promptTokensCount: 300,
       predictedTokensCount: 5,
     },
-    modelInfo: describeLoaded(modelKey),
+    modelInfo,
     loadModelConfig: noConfig,
     predictionConfig: noConfig,
   };
@@ -85,6 +85,12 @@ export async function startFakeLmStudio(modelKey) {
      * @type {string | null}
      */
     token: null,
+    /**
+     * How much context it loaded its model with, or null if it hasn't.
+     *
+     * @type {number | null}
+     */
+    contextLength: null,
     /** Who each connection said it was. */
     callers: [],
     /** Every message that the SDK sent, apart from who it is. */
@@ -109,16 +115,20 @@ export async function startFakeLmStudio(modelKey) {
     const send = (message) => socket.send(JSON.stringify(message));
     const channelSend = (channelId, message) =>
       send({ type: "channelSend", channelId, message });
+    const loaded = () => describeLoaded(modelKey, lmStudio.contextLength);
     const results = {
       listDownloadedModels: () => [describeModel(modelKey)],
-      getModelInfo: () => describeLoaded(modelKey),
+      getModelInfo: loaded,
+      unloadModel: () => {
+        lmStudio.contextLength = null;
+      },
     };
     const channels = {
-      getOrLoad: (channelId) => {
-        channelSend(channelId, {
-          type: "alreadyLoaded",
-          info: describeLoaded(modelKey),
-        });
+      getOrLoad: (channelId, { loadConfigStack }) => {
+        lmStudio.contextLength ??= loadConfigStack.layers
+          .flatMap(({ config }) => config.fields)
+          .find(({ key }) => key === "llm.load.contextLength").value;
+        channelSend(channelId, { type: "alreadyLoaded", info: loaded() });
         send({ type: "channelClose", channelId });
       },
       predict: (channelId, asked) => {
@@ -131,7 +141,7 @@ export async function startFakeLmStudio(modelKey) {
             channelId,
             error: { title: "Refused" },
           });
-        for (const message of answerTo(asked, modelKey))
+        for (const message of answerTo(asked, loaded()))
           channelSend(channelId, message);
         send({ type: "channelClose", channelId });
       },

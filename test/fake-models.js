@@ -76,7 +76,7 @@ export function createFakeModels() {
      * What LM Studio lists: the models on this computer, and those that LM Link
      * reaches on the user's other devices.
      *
-     * @type {{ type: string, modelKey: string, variants?: string[], deviceIdentifier: string | null }[]}
+     * @type {{ type: string, modelKey: string, variants?: string[], deviceIdentifier: string | null, maxContextLength: number }[]}
      */
     downloaded: [
       {
@@ -84,8 +84,19 @@ export function createFakeModels() {
         modelKey: defaultSettings.lmStudioChatModel,
         variants: [`${defaultSettings.lmStudioChatModel}@q4_0`],
         deviceIdentifier: null,
+        maxContextLength: 131072,
       },
     ],
+    /**
+     * The model that LM Studio has in memory, if it has one. It stays there as
+     * it is, whatever the next request for it says. One that the user loaded
+     * has a `ttlMs` of null, as it stays until they eject it.
+     *
+     * @type {{ contextLength: number, ttlMs: number | null } | null}
+     */
+    loaded: null,
+    /** How many times LM Studio was told to unload a model. */
+    unloads: 0,
     /**
      * What LM Studio calls the kind of model it loads, if it says.
      *
@@ -119,7 +130,8 @@ export function createFakeModels() {
      */
     lmStudioErrorOf: () => null,
     /**
-     * How many tokens a conversation has. LM Studio refuses more than 8,192.
+     * How many tokens a conversation has. LM Studio refuses more than it loaded
+     * the model with room for.
      *
      * @type {(emails: { subject: string }[]) => number}
      */
@@ -265,7 +277,21 @@ export function createFakeModels() {
         llm: {
           async model(modelKey, options) {
             models.loads.push({ address, modelKey, options });
-            return models.loadedModel(modelKey);
+            const { contextLength } = options.config;
+            const { maxContextLength } = models.downloaded.find(
+              ({ deviceIdentifier }) => deviceIdentifier === null,
+            );
+            // As LM Studio 0.4.32 does.
+            if (!models.loaded && contextLength > maxContextLength)
+              throw new Error("Failed to load model.");
+            models.loaded ??= {
+              contextLength,
+              ttlMs: options.ttl * 1000,
+            };
+            return models.loadedModel(modelKey, {
+              ...models.loaded,
+              maxContextLength,
+            });
           },
         },
         async [Symbol.asyncDispose]() {
@@ -274,15 +300,25 @@ export function createFakeModels() {
       };
     },
 
-    /** @returns {any} A model that LM Studio has loaded. */
-    loadedModel(modelKey) {
-      const contextLength = 8192;
+    /**
+     * @param {string} modelKey
+     * @param {{ contextLength: number, maxContextLength: number, ttlMs: number | null }} copy
+     * @returns {any} A model that LM Studio has loaded.
+     */
+    loadedModel(modelKey, { contextLength, maxContextLength, ttlMs }) {
       const answerTokens = 50;
       return {
         getModelInfo: async () => ({
           deviceIdentifier: models.loadedOn,
           architecture: models.architecture,
+          contextLength,
+          maxContextLength,
+          ttlMs,
         }),
+        async unload() {
+          models.unloads++;
+          models.loaded = null;
+        },
         getContextLength: async () => contextLength,
         applyPromptTemplate: async (conversation) =>
           JSON.stringify(emailsIn(conversation)),

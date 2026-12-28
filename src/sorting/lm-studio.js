@@ -21,7 +21,10 @@ export const lmStudioPorts = [41343, 52993, 16141, 39414, 22931];
 const localApps = ["lmstudio", "daemon"];
 /** Whatever has the port would answer at once if it were LM Studio. */
 const statusPatienceMs = 2000;
-/** As long as Ollama keeps a model that nobody uses. */
+/**
+ * As long as Ollama keeps a model that nobody uses. LM Studio says how long it
+ * keeps each model that it has loaded, so this also shows which Sift loaded.
+ */
 const idleSeconds = 5 * 60;
 
 /**
@@ -98,9 +101,11 @@ export const connectToLmStudio = (address, apiToken) =>
  *   quantisations.
  * @property {string | null} deviceIdentifier Null for a model on this computer.
  *   LM Link also lists those on the user's other devices.
+ * @property {number} [maxContextLength] The most context that it can be given.
+ *   LM Studio always says so of a language model.
  */
 
-/** @typedef {Pick<import("@lmstudio/sdk").LLM, "getModelInfo" | "respond" | "applyPromptTemplate" | "countTokens" | "getContextLength">} LoadedModel */
+/** @typedef {Pick<import("@lmstudio/sdk").LLM, "unload" | "getModelInfo" | "respond" | "applyPromptTemplate" | "countTokens" | "getContextLength">} LoadedModel */
 
 /**
  * @typedef {object} Usage What one answer took.
@@ -198,7 +203,10 @@ export function createLmStudioChat({
 
   /**
    * The model, loaded on this computer. If it already is, for whatever reason,
-   * it is used as it stands, as a second copy could fill the memory.
+   * it is used as it stands, as a second copy could fill the memory. The
+   * exception is one that Sift loaded before the user let it think. It has too
+   * little room for that, so it is loaded again. One that the user loaded isn't
+   * Sift's to unload.
    *
    * @param {Connection} connection
    * @param {import("./sorter.js").AskOptions} options
@@ -217,27 +225,44 @@ export function createLmStudioChat({
       ({ deviceIdentifier }) => deviceIdentifier === null,
     );
     if (!here.length) throw sortingError("lm_studio_model_remote");
-    if (!here.some(({ type }) => type === "llm"))
-      throw sortingError("lm_studio_model_not_chat");
-    const loaded = await request(
-      (ownSignal) =>
-        llm.model(name, {
-          // Only on this computer. Without this, a device on LM Link can win.
-          deviceIdentifier: null,
-          ttl: idleSeconds,
-          config: { contextLength: roomFor(thinking).contextLength },
-          verbose: false,
-          signal: ownSignal,
-        }),
-      signal,
+    const chat = here.find(({ type }) => type === "llm");
+    if (!chat) throw sortingError("lm_studio_model_not_chat");
+    // LM Studio refuses to load a model with more than it can have.
+    const contextLength = Math.min(
+      roomFor(thinking).contextLength,
+      chat.maxContextLength ?? Infinity,
     );
-    // LM Studio should have refused. Mail must not depend on that.
-    const { deviceIdentifier, architecture } = await request(
-      () => loaded.getModelInfo(),
-      signal,
-    );
-    if (deviceIdentifier !== null) throw sortingError("lm_studio_model_remote");
-    return { loaded, architecture };
+    const load = async () => {
+      const loaded = await request(
+        (ownSignal) =>
+          llm.model(name, {
+            // Only on this computer. Without this, a device on LM Link can win.
+            deviceIdentifier: null,
+            ttl: idleSeconds,
+            config: { contextLength },
+            verbose: false,
+            signal: ownSignal,
+          }),
+        signal,
+      );
+      const info = await request(() => loaded.getModelInfo(), signal);
+      // LM Studio should have refused. Mail must not depend on that.
+      if (info.deviceIdentifier !== null)
+        throw sortingError("lm_studio_model_remote");
+      return {
+        loaded,
+        architecture: info.architecture,
+        isTooSmall:
+          thinking &&
+          info.contextLength < contextLength &&
+          info.ttlMs === idleSeconds * 1000,
+      };
+    };
+    const copy = await load();
+    if (!copy.isTooSmall) return copy;
+    log.sorting.debug("Loading the model again, with room to think");
+    await request(() => copy.loaded.unload(), signal);
+    return load();
   }
 
   /**
