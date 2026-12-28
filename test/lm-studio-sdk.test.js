@@ -47,6 +47,11 @@ async function start(context) {
     lastAsked: (endpoint) =>
       lmStudio.received.findLast((message) => message.endpoint === endpoint)
         ?.creationParameter,
+    /** The parameter of each request to unload a model. */
+    unloads: () =>
+      lmStudio.received
+        .filter(({ endpoint }) => endpoint === "unloadModel")
+        .map(({ parameter }) => parameter),
   };
 }
 
@@ -65,7 +70,7 @@ suite("LM Studio's SDK", () => {
     const { modelSpecifier, predictionConfigStack } = lastAsked("predict");
     assert.deepEqual(modelSpecifier, {
       type: "instanceReference",
-      instanceReference: "fake-instance",
+      instanceReference: "fake-instance-1",
     });
     const config = JSON.stringify(predictionConfigStack);
     assert.match(
@@ -98,20 +103,29 @@ suite("LM Studio's SDK", () => {
   });
 
   test("it unloads the copy on this computer to load it with more room", async (context) => {
-    const { lmStudio, ask, lastAsked } = await start(context);
+    const { lmStudio, ask, unloads } = await start(context);
     const { signal } = new AbortController();
     await ask(signal);
-    assert.equal(lastAsked("unloadModel"), undefined);
+    assert.deepEqual(unloads(), []);
     const before = lmStudio.contextLength;
     assert.deepEqual(await ask(signal, undefined, true), ["bulk", "bulk"]);
-    const unloaded = lmStudio.received.filter(
-      ({ endpoint }) => endpoint === "unloadModel",
-    );
-    assert.deepEqual(
-      unloaded.map(({ parameter }) => parameter),
-      [{ identifier: model, deviceIdentifier: null }],
-    );
+    assert.deepEqual(unloads(), [
+      { identifier: model, deviceIdentifier: null },
+    ]);
     assert.ok(Number(lmStudio.contextLength) > Number(before));
+  });
+
+  test("it loads a model with less room when LM Studio can't give it more", async (context) => {
+    const { lmStudio, ask, unloads } = await start(context);
+    const { signal } = new AbortController();
+    await ask(signal);
+    const before = lmStudio.contextLength;
+    lmStudio.contextInMemory = Number(before);
+    for (const _ of ["first batch", "second batch"])
+      assert.deepEqual(await ask(signal, undefined, true), ["bulk", "bulk"]);
+    assert.equal(unloads().length, 1);
+    assert.equal(lmStudio.contextLength, before);
+    assert.equal(lmStudio.copies, 2);
   });
 
   test("a token opens an LM Studio that asks for one", async (context) => {

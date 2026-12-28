@@ -19,10 +19,10 @@ const describeModel = (modelKey) => ({
   maxContextLength: 131072,
 });
 
-const describeLoaded = (modelKey, contextLength) => ({
+const describeLoaded = (modelKey, { contextLength, copies }) => ({
   ...describeModel(modelKey),
   identifier: modelKey,
-  instanceReference: "fake-instance",
+  instanceReference: `fake-instance-${copies}`,
   ttlMs: 300_000,
   lastUsedTime: null,
   contextLength,
@@ -91,6 +91,10 @@ export async function startFakeLmStudio(modelKey) {
      * @type {number | null}
      */
     contextLength: null,
+    /** The longest context that this computer has the memory for. */
+    contextInMemory: Infinity,
+    /** How many times it has loaded its model. */
+    copies: 0,
     /** Who each connection said it was. */
     callers: [],
     /** Every message that the SDK sent, apart from who it is. */
@@ -115,7 +119,7 @@ export async function startFakeLmStudio(modelKey) {
     const send = (message) => socket.send(JSON.stringify(message));
     const channelSend = (channelId, message) =>
       send({ type: "channelSend", channelId, message });
-    const loaded = () => describeLoaded(modelKey, lmStudio.contextLength);
+    const loaded = () => describeLoaded(modelKey, lmStudio);
     const results = {
       listDownloadedModels: () => [describeModel(modelKey)],
       getModelInfo: loaded,
@@ -125,9 +129,19 @@ export async function startFakeLmStudio(modelKey) {
     };
     const channels = {
       getOrLoad: (channelId, { loadConfigStack }) => {
-        lmStudio.contextLength ??= loadConfigStack.layers
-          .flatMap(({ config }) => config.fields)
-          .find(({ key }) => key === "llm.load.contextLength").value;
+        if (lmStudio.contextLength === null) {
+          const { value } = loadConfigStack.layers
+            .flatMap(({ config }) => config.fields)
+            .find(({ key }) => key === "llm.load.contextLength");
+          if (value > lmStudio.contextInMemory)
+            return send({
+              type: "channelError",
+              channelId,
+              error: { title: "Failed to load model." },
+            });
+          lmStudio.contextLength = value;
+          lmStudio.copies++;
+        }
         channelSend(channelId, { type: "alreadyLoaded", info: loaded() });
         send({ type: "channelClose", channelId });
       },

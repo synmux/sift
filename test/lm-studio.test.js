@@ -142,6 +142,71 @@ suite("LM Studio", () => {
     assert.equal(models.unloads, 1);
   });
 
+  test("a model thinks in less room if there is no memory for more", async () => {
+    const { models, ask } = open();
+    const least = roomFor(false).contextLength;
+    models.contextInMemory = least;
+    const answers = ["receipt", "receipt", "receipt"];
+    assert.deepEqual(await ask({ thinking: true }), answers);
+    assert.equal(models.loaded?.contextLength, least);
+    assert.equal(models.unloads, 0);
+  });
+
+  test("a model that can't be loaded with more room is not lost, nor tried for each batch", async () => {
+    const { models, ask } = open();
+    const least = roomFor(false).contextLength;
+    models.contextInMemory = least;
+    const answers = ["receipt", "receipt", "receipt"];
+    for (const thinking of [false, true, true, true])
+      assert.deepEqual(await ask({ thinking }), answers);
+    assert.equal(models.loaded?.contextLength, least);
+    assert.equal(models.unloads, 1);
+    // LM Studio unloads a model that nobody uses. By then, there may be memory.
+    models.loaded = null;
+    models.contextInMemory = Infinity;
+    assert.deepEqual(await ask({ thinking: true }), answers);
+    assert.equal(models.loaded?.contextLength, roomFor(true).contextLength);
+  });
+
+  test("a model that can't be loaded at all stops the run", async () => {
+    for (const thinking of [false, true]) {
+      const { models, ask } = open();
+      models.contextInMemory = 0;
+      await assert.rejects(ask({ thinking }), { code: "lm_studio_failed" });
+      assert.deepEqual(models.prompts, []);
+      assert.deepEqual(
+        models.loads.map(({ options }) => options.config.contextLength),
+        thinking ? [16384, 8192] : [8192],
+      );
+    }
+  });
+
+  test("stopping while a model loads doesn't load it again", async () => {
+    const { models, ask } = open();
+    const stopping = new AbortController();
+    const reason = new Error("stopped on purpose");
+    Object.defineProperty(models, "contextInMemory", {
+      get() {
+        stopping.abort(reason);
+        return 0;
+      },
+    });
+    const capture = await captureLogs();
+    try {
+      await assert.rejects(
+        ask({ thinking: true, signal: stopping.signal }),
+        reason,
+      );
+      assert.equal(models.loads.length, 1);
+      assert.deepEqual(
+        capture.find("sorting", ({ level }) => level === "warning"),
+        [],
+      );
+    } finally {
+      await capture.stop();
+    }
+  });
+
   test("a model is only ever asked for on this computer", async () => {
     const { models, ask } = open();
     const [here] = models.downloaded;

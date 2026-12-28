@@ -136,7 +136,7 @@ LM Studio doesn't ask for an API token unless you turn on **Require Authenticati
 
 Some language models can reason before they answer. In our tests, that put a few more emails in the right category, but took 5 to 20 times as long. Sift therefore stops models in Ollama and LM Studio from doing it. To allow it, tick **Let the model think first** in **AI settings**. The box covers both apps, and changing it sorts your mail again.
 
-A model needs more room to think, so Sift asks LM Studio to give it a context of 16,384 tokens instead of 8,192. If you loaded the model in LM Studio yourself, Sift uses it as it is. A long thought can fill a smaller context, and Sift then asks about those emails again, one at a time. To avoid the extra work, unload the model in LM Studio before you tick the box. Sift then loads it with enough context.
+A model needs more room to think, so Sift asks LM Studio to give it a context of 16,384 tokens instead of 8,192, or as many as the model can have if that is fewer. If LM Studio can't load the model with that many, perhaps for lack of memory, Sift asks for 8,192 after all. If you loaded the model in LM Studio yourself, Sift uses it as it is. A long thought can fill a smaller context, and Sift then asks about those emails again, one at a time. To avoid the extra work, unload the model in LM Studio before you tick the box. Sift then loads it with enough context.
 
 Sift can't stop every model. gpt-oss, for one, thinks as little as Ollama or LM Studio can make it.
 
