@@ -168,6 +168,26 @@ suite("LM Studio", () => {
     assert.equal(models.loaded?.contextLength, roomFor(true).contextLength);
   });
 
+  test("each model that got less room is remembered", async () => {
+    const { models, ask } = open();
+    const [here] = models.downloaded;
+    const other = { ...here, modelKey: "other/model", variants: [] };
+    models.downloaded = [here, other];
+    models.contextInMemory = roomFor(false).contextLength;
+    await ask({ thinking: true });
+    const first = models.loaded;
+    // LM Studio can keep both in memory.
+    models.loaded = null;
+    await ask({ thinking: true, model: other.modelKey });
+    const second = models.loaded;
+    assert.notDeepEqual(first, second);
+    models.loaded = first;
+    await ask({ thinking: true });
+    models.loaded = second;
+    await ask({ thinking: true, model: other.modelKey });
+    assert.equal(models.unloads, 0);
+  });
+
   test("a model that can't be loaded at all stops the run", async () => {
     for (const thinking of [false, true]) {
       const { models, ask } = open();

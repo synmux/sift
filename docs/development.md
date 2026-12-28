@@ -48,7 +48,7 @@ node scripts/score-sorting.js ollamaChat --model gemma4:e4b-it-qat
 
 The engines are `ollamaChat`, `ollamaDecision`, `lmStudioChat`, `claude`, and `jev`. Claude needs `ANTHROPIC_API_KEY` in the environment, and Jev needs `TYPESAFE_API_KEY`. LM Studio needs `LM_API_TOKEN` only if you made it require authentication. If your shell sets that variable to a placeholder, unset it, because the script refuses anything that isn't a token. `--model` and `--preferences` work as they do in **AI settings**, and `--think` lets a language model in Ollama or LM Studio think first. The script refuses `--think` for `ollamaDecision`, `claude`, and `jev`, because it would change nothing. Run it before and after your change.
 
-To compare Ollama with LM Studio, name the same model as each knows it, such as `gemma4:e4b-it-qat` and `google/gemma-4-e4b-qat`. Sift asks both for the same context length, temperature, and longest answer. If you have already loaded the model in LM Studio, Sift uses it with the settings that you loaded it with, so unload it first.
+To compare Ollama with LM Studio, name the same model as each knows it, such as `gemma4:e4b-it-qat` and `google/gemma-4-e4b-qat`. Sift asks both for the same context length, temperature, and longest answer. The exception is `--think`: if LM Studio can't load the model with that much context, Sift asks it for less. If you have already loaded the model in LM Studio, Sift uses it with the settings that you loaded it with, so unload it first.
 
 There are three inboxes. Choose one with `--inbox`, or leave it out for all of them:
 

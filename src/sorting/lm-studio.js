@@ -168,14 +168,14 @@ export function createLmStudioChat({
   onAnswer = () => {},
 }) {
   /**
-   * The copy of a model, by LM Studio's name for it, that got less room to
-   * think than Sift asked for, as LM Studio couldn't load it with more. Loading
-   * it again for every batch would fail each time. LM Studio unloads it once
-   * nobody uses it, and Sift asks for all the room again after that.
+   * The copy of each model, by LM Studio's name for the copy, that got less
+   * room to think than Sift asked for, as LM Studio couldn't load it with more.
+   * Loading it again for every batch would fail each time. LM Studio unloads it
+   * once nobody uses it, and Sift asks for all the room again after that.
    *
-   * @type {string | undefined}
+   * @type {Map<string, string>}
    */
-  let crampedCopy;
+  const crampedCopies = new Map();
 
   /**
    * Whether LM Studio is what listens on a port of this computer.
@@ -263,11 +263,7 @@ export function createLmStudioChat({
     const load = async () => {
       let isCramped = false;
       const loaded = await loadWith(contextLength).catch((error) => {
-        signal.throwIfAborted();
         if (contextLength <= leastContext) throw error;
-        log.sorting.warning(
-          "LM Studio couldn't load the model with room to think, so it gets less",
-        );
         isCramped = true;
         return loadWith(leastContext);
       });
@@ -275,7 +271,12 @@ export function createLmStudioChat({
       // LM Studio should have refused. Mail must not depend on that.
       if (info.deviceIdentifier !== null)
         throw sortingError("lm_studio_model_remote");
-      if (isCramped) crampedCopy = info.instanceReference;
+      if (isCramped) {
+        log.sorting.warning(
+          "LM Studio couldn't load the model with room to think, so it got less",
+        );
+        crampedCopies.set(name, info.instanceReference);
+      }
       return {
         loaded,
         architecture: info.architecture,
@@ -283,7 +284,7 @@ export function createLmStudioChat({
           thinking &&
           info.contextLength < contextLength &&
           info.ttlMs === idleSeconds * 1000 &&
-          info.instanceReference !== crampedCopy,
+          info.instanceReference !== crampedCopies.get(name),
       };
     };
     const copy = await load();
