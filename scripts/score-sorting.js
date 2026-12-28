@@ -14,7 +14,7 @@ import {
   createOllamaDecision,
 } from "../src/sorting/ollama.js";
 import { defaultSettings } from "../src/sorting/settings.js";
-import { createSorter } from "../src/sorting/sorter.js";
+import { createSorter, thinkers } from "../src/sorting/sorter.js";
 import { everydayInbox } from "../test/everyday-inbox.js";
 import { githubInbox } from "../test/github-inbox.js";
 import {
@@ -69,6 +69,11 @@ if (
   ![...inboxNames, "all"].includes(values.inbox)
 ) {
   console.error(usage);
+  process.exit(2);
+}
+// It would change nothing, but the scores would say that the engine thought.
+if (values.think && !thinkers.includes(provider)) {
+  console.error(`--think is only for ${thinkers.join(" and ")}`);
   process.exit(2);
 }
 const isChosen = (name) => values.inbox === "all" || values.inbox === name;

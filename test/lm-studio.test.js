@@ -99,6 +99,49 @@ suite("LM Studio", () => {
     assert.equal(models.loads[0].options.config.contextLength, contextLength);
   });
 
+  test("a model that Sift loaded with less room is loaded again to think", async () => {
+    const { models, ask } = open();
+    await ask();
+    assert.equal(models.loaded?.contextLength, roomFor(false).contextLength);
+    const answers = await ask({ thinking: true });
+    assert.deepEqual(answers, ["receipt", "receipt", "receipt"]);
+    assert.equal(models.unloads, 1);
+    assert.equal(models.loaded?.contextLength, roomFor(true).contextLength);
+    // That is room enough for the rest of the mail, and for not thinking.
+    await ask({ thinking: true });
+    await ask();
+    assert.equal(models.unloads, 1);
+    assert.equal(models.prompts.length, 4);
+  });
+
+  test("a model that the user loaded is used as it is, even to think", async () => {
+    const { models, ask } = open();
+    const loaded = { contextLength: 4096, ttlMs: null };
+    models.loaded = loaded;
+    for (const thinking of [false, true])
+      assert.deepEqual(await ask({ thinking }), [
+        "receipt",
+        "receipt",
+        "receipt",
+      ]);
+    assert.equal(models.loaded, loaded);
+    assert.equal(models.unloads, 0);
+  });
+
+  test("a model with little room of its own thinks in what it has", async () => {
+    const { models, ask } = open();
+    const [here] = models.downloaded;
+    models.downloaded = [{ ...here, maxContextLength: 12000 }];
+    for (const thinking of [false, true, true])
+      assert.deepEqual(await ask({ thinking }), [
+        "receipt",
+        "receipt",
+        "receipt",
+      ]);
+    assert.equal(models.loaded?.contextLength, 12000);
+    assert.equal(models.unloads, 1);
+  });
+
   test("a model is only ever asked for on this computer", async () => {
     const { models, ask } = open();
     const [here] = models.downloaded;

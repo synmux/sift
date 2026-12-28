@@ -97,6 +97,23 @@ suite("LM Studio's SDK", () => {
     assert.deepEqual(asked(), { enableThinking: true });
   });
 
+  test("it unloads the copy on this computer to load it with more room", async (context) => {
+    const { lmStudio, ask, lastAsked } = await start(context);
+    const { signal } = new AbortController();
+    await ask(signal);
+    assert.equal(lastAsked("unloadModel"), undefined);
+    const before = lmStudio.contextLength;
+    assert.deepEqual(await ask(signal, undefined, true), ["bulk", "bulk"]);
+    const unloaded = lmStudio.received.filter(
+      ({ endpoint }) => endpoint === "unloadModel",
+    );
+    assert.deepEqual(
+      unloaded.map(({ parameter }) => parameter),
+      [{ identifier: model, deviceIdentifier: null }],
+    );
+    assert.ok(Number(lmStudio.contextLength) > Number(before));
+  });
+
   test("a token opens an LM Studio that asks for one", async (context) => {
     const { lmStudio, ask } = await start(context);
     const token = "sk-lm-abcdEFGH:abcdefghijKLMNOP1234";
