@@ -92,9 +92,11 @@ export function createFakeModels() {
      * it is, whatever the next request for it says. One that the user loaded
      * has a `ttlMs` of null, as it stays until they eject it.
      *
-     * @type {{ contextLength: number, ttlMs: number | null } | null}
+     * @type {{ contextLength: number, ttlMs: number | null, instanceReference?: string } | null}
      */
     loaded: null,
+    /** The longest context that this computer has the memory for. */
+    contextInMemory: Infinity,
     /** How many times LM Studio was told to unload a model. */
     unloads: 0,
     /**
@@ -282,11 +284,15 @@ export function createFakeModels() {
               ({ deviceIdentifier }) => deviceIdentifier === null,
             );
             // As LM Studio 0.4.32 does.
-            if (!models.loaded && contextLength > maxContextLength)
+            if (
+              !models.loaded &&
+              contextLength > Math.min(maxContextLength, models.contextInMemory)
+            )
               throw new Error("Failed to load model.");
             models.loaded ??= {
               contextLength,
               ttlMs: options.ttl * 1000,
+              instanceReference: `copy-${models.loads.length}`,
             };
             return models.loadedModel(modelKey, {
               ...models.loaded,
@@ -302,18 +308,17 @@ export function createFakeModels() {
 
     /**
      * @param {string} modelKey
-     * @param {{ contextLength: number, maxContextLength: number, ttlMs: number | null }} copy
+     * @param {{ contextLength: number, maxContextLength: number, ttlMs: number | null, instanceReference?: string }} copy
      * @returns {any} A model that LM Studio has loaded.
      */
-    loadedModel(modelKey, { contextLength, maxContextLength, ttlMs }) {
+    loadedModel(modelKey, copy) {
+      const { contextLength } = copy;
       const answerTokens = 50;
       return {
         getModelInfo: async () => ({
           deviceIdentifier: models.loadedOn,
           architecture: models.architecture,
-          contextLength,
-          maxContextLength,
-          ttlMs,
+          ...copy,
         }),
         async unload() {
           models.unloads++;

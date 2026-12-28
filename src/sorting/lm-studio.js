@@ -168,6 +168,16 @@ export function createLmStudioChat({
   onAnswer = () => {},
 }) {
   /**
+   * The copy of each model, by LM Studio's name for the copy, that got less
+   * room to think than Sift asked for, as LM Studio couldn't load it with more.
+   * Loading it again for every batch would fail each time. LM Studio unloads it
+   * once nobody uses it, and Sift asks for all the room again after that.
+   *
+   * @type {Map<string, string>}
+   */
+  const crampedCopies = new Map();
+
+  /**
    * Whether LM Studio is what listens on a port of this computer.
    *
    * @param {number} port
@@ -208,6 +218,9 @@ export function createLmStudioChat({
    * little room for that, so it is loaded again. One that the user loaded isn't
    * Sift's to unload.
    *
+   * There may not be enough memory for the room to think. A model still sorts
+   * well with less, so it then gets as much as one that doesn't think.
+   *
    * @param {Connection} connection
    * @param {import("./sorter.js").AskOptions} options
    * @returns {Promise<{ loaded: LoadedModel, architecture?: string }>}
@@ -232,30 +245,46 @@ export function createLmStudioChat({
       roomFor(thinking).contextLength,
       chat.maxContextLength ?? Infinity,
     );
-    const load = async () => {
-      const loaded = await request(
+    const leastContext = roomFor(false).contextLength;
+    /** @param {number} context In tokens. */
+    const loadWith = (context) =>
+      request(
         (ownSignal) =>
           llm.model(name, {
             // Only on this computer. Without this, a device on LM Link can win.
             deviceIdentifier: null,
             ttl: idleSeconds,
-            config: { contextLength },
+            config: { contextLength: context },
             verbose: false,
             signal: ownSignal,
           }),
         signal,
       );
+    const load = async () => {
+      let isCramped = false;
+      const loaded = await loadWith(contextLength).catch((error) => {
+        if (contextLength <= leastContext) throw error;
+        isCramped = true;
+        return loadWith(leastContext);
+      });
       const info = await request(() => loaded.getModelInfo(), signal);
       // LM Studio should have refused. Mail must not depend on that.
       if (info.deviceIdentifier !== null)
         throw sortingError("lm_studio_model_remote");
+      if (isCramped) {
+        log.sorting.warning(
+          "LM Studio couldn't load the model with room to think, so it got less",
+        );
+        crampedCopies.set(name, info.instanceReference);
+      }
       return {
         loaded,
         architecture: info.architecture,
         isTooSmall:
           thinking &&
           info.contextLength < contextLength &&
-          info.ttlMs === idleSeconds * 1000,
+          info.ttlMs === idleSeconds * 1000 &&
+          info.instanceReference !== crampedCopies.get(name),
       };
     };
     const copy = await load();
